@@ -21,13 +21,21 @@ export async function kray(env, osnova, code, proba) {
   if (!x.refresh_token || !String(x.scope ?? '').split(' ').includes(PRAVO)) throw new Error('Google не даде право за срещи');
   return x.refresh_token;
 }
-/** Нова стая с ограничен достъп: само домакинът влиза направо, всички други чакат да ги пусне. */
+async function napravi(access_token, config) {
+  const r = await fetch('https://meet.googleapis.com/v2/spaces', { method: 'POST', headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(config ? { config } : {}) });
+  const x = await r.json().catch(() => ({}));
+  if (r.ok && vrazkaLi(x.meetingUri)) return x;
+  const prichina = x.error?.details?.find((d) => d.reason)?.reason ?? '';
+  throw Object.assign(new Error(`Google Meet ${r.status} ${x.error?.status ?? ''} ${prichina} ${String(x.error?.message ?? '').slice(0, 300)}`), { prichina });
+}
+/** Нова стая с ограничен достъп. Не всеки акаунт може да го задава от програма; тогава важат настройките на акаунта. */
 export async function staya(env, klyuch) {
   const { access_token } = await token(env, { grant_type: 'refresh_token', refresh_token: klyuch });
-  const r = await fetch('https://meet.googleapis.com/v2/spaces', { method: 'POST', headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ config: { accessType: 'RESTRICTED' } }) });
-  const x = await r.json().catch(() => ({}));
-  if (!r.ok || !vrazkaLi(x.meetingUri)) throw new Error(`Google Meet ${r.status} ${x.error?.status ?? ''}`);
-  if (x.config?.accessType !== 'RESTRICTED') console.error('Google Meet: стаята не е с ограничен достъп', x.config?.accessType);
+  const x = await napravi(access_token, { accessType: 'RESTRICTED' }).catch((e) => {
+    if (e.prichina !== 'FEATURE_UNAVAILABLE_TO_USER') throw e;
+    return napravi(access_token);
+  });
+  console.log('Google Meet: нова стая, достъп', x.config?.accessType);
   return x.meetingUri;
 }
 export const vrazkaLi = (x) => typeof x === 'string' && /^https:\/\/meet\.google\.com\/[a-z0-9-]{3,60}$/.test(x);

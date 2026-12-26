@@ -108,6 +108,16 @@ test('писмата: до клиента с календар и връзка з
   expect(s.stai).toBe(1);
   expect(s.dostap).toBe('RESTRICTED');
 });
+test('акаунт без право да ограничава достъпа пак получава стая', async () => {
+  const x = brauzar(), ch = await svobodni(x), s = await sreda();
+  s.bezOgranichenie = true;
+  await danni().svarzhiGoogle('traen');
+  const { x: r } = await x.api('rezerviray', gost({ nachalo: ch[70], nachin: 'meet' }));
+  await budilnik();
+  expect(s.stai).toBe(2);
+  expect(s.dostap).toBeUndefined();
+  expect((await x.api('moya', { klyuch: r.klyuch })).x.vrazka).toBe('https://meet.google.com/abc-defg-hij');
+});
 test('без Google писмото тръгва, а екипът слага връзката на ръка', async () => {
   const x = brauzar(), ch = await svobodni(x), u = await ekip(), s = await sreda({ meet: 400 });
   await danni().svarzhiGoogle('iztekal'); await budilnik(); s.pisma.length = 0;

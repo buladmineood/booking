@@ -32,7 +32,7 @@ export async function sreda({ meet = 200, poshta = 202 } = {}) {
     const a = String(adres?.url ?? adres);
     if (a.startsWith('https://login.')) return Response.json({ access_token: 'j', expires_in: 3600 });
     if (a === 'https://oauth2.googleapis.com/token') return s.meet === 400 ? Response.json({ error: 'invalid_grant' }, { status: 400 }) : Response.json({ access_token: 'g', refresh_token: 'traen', scope: 'https://www.googleapis.com/auth/meetings.space.created' });
-    if (a === 'https://meet.googleapis.com/v2/spaces') { s.stai++; const { config } = JSON.parse(init.body); s.dostap = config?.accessType; return s.meet === 200 ? Response.json({ meetingUri: 'https://meet.google.com/abc-defg-hij', config }) : Response.json({ error: { status: 'UNAVAILABLE' } }, { status: s.meet }); }
+    if (a === 'https://meet.googleapis.com/v2/spaces') { s.stai++; const { config } = JSON.parse(init.body); s.dostap = config?.accessType; if (config && s.bezOgranichenie) return Response.json({ error: { status: 'PERMISSION_DENIED', details: [{ reason: 'FEATURE_UNAVAILABLE_TO_USER' }] } }, { status: 403 }); return s.meet === 200 ? Response.json({ meetingUri: 'https://meet.google.com/abc-defg-hij', config }) : Response.json({ error: { status: 'UNAVAILABLE' } }, { status: s.meet }); }
     if (a.startsWith('https://graph.microsoft.com/')) { if (s.poshta === 202) { const m = JSON.parse(init.body).message; s.pisma.push({ ot: a, do: m.toRecipients[0].emailAddress.address, zaglavie: m.subject, html: m.body.content, prilozhenie: m.attachments?.[0] }); return new Response(null, { status: 202 }); } return Response.json({ error: { code: 'ErrorAccessDenied' } }, { status: s.poshta }); }
     throw new Error(`Неочаквана заявка: ${a}`);
   });

@@ -388,7 +388,7 @@ export class Rezervatsii extends DurableObject {
   #zapomniGoogle(e) {
     console.error('Google Meet:', e?.message);
     const g = this.#nastroyka('google');
-    if (g) this.#zapazi('google', { ...g, greshka: e?.otkazan ? 'Google вече не приема връзката. Свържете акаунта отново.' : 'Последният опит за връзка не успя.' });
+    if (g) this.#zapazi('google', { ...g, greshka: e?.otkazan ? 'Google вече не приема връзката. Свържете акаунта отново.' : e?.prichina === 'SERVICE_DISABLED' ? 'Google Meet REST API не е включен в Google Cloud. Включете го и пробвайте пак след няколко минути.' : 'Последният опит за връзка не успя.' });
   }
 
   // ---- писма, напомняния и чистене
