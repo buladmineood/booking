@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Запазете час за консултация | БУЛАДМИН</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Запазете час за разговор с БУЛАДМИН: по телефона в България, по WhatsApp или Google Meet от чужбина.">
+<link rel="canonical" href="https://booking.buladmin.eu/">
+<meta property="og:title" content="Запазете час при БУЛАДМИН">
+<meta property="og:image" content="https://www.buladmin.eu/assets/img/og-image.png">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/brand/colors.css">
+<link rel="stylesheet" href="/obshto/booking.css">
+</head>
+<body>
+<header class="gore"><div><a href="/"><img src="/brand/buladmin-horizontal-cyrillic-reversed.svg" alt="БУЛАДМИН, запазване на час" width="167" height="36"></a><nav aria-label="Профил"></nav></div></header>
+<p class="proba" id="proba" hidden>Локална проба. Писма не се изпращат. <a href="/api/primer/vlez">Влезте като клиент</a> или <a href="/api/primer/vlez?kato=operator">като екип</a>.</p>
+<main>
+<h1 id="zaglavie" tabindex="-1">Запазете час за разговор</h1>
+<p class="s" id="uvod">Не е нужен профил. Може да преместите или откажете часа от връзката в писмото.</p>
+<p class="greshka" id="obshta" role="alert"></p>
+<form id="zapis" novalidate hidden>
+  <section class="karta"><fieldset><legend><h2>За какво</h2></legend><div class="izbori" id="vidove"></div></fieldset></section>
+  <section class="karta kolona"><fieldset><legend><h2>Къде се намирате</h2></legend><div class="izbori dva" id="kade"></div></fieldset>
+    <fieldset><legend><h2>Как да се чуем</h2></legend><div class="izbori dva" id="nachini"></div></fieldset></section>
+  <section class="karta"><h2>Кога</h2>
+    <label id="zonata" hidden>Часовете са показани по<select name="zona"></select></label>
+    <p class="s" id="vremeto">Часовете са по българско време.</p>
+    <div id="kalendar"></div></section>
+  <section class="karta kolona"><h2>Вашите данни</h2>
+    <p class="s" id="sprofil"></p>
+    <label>Име<input name="ime" autocomplete="name" maxlength="80" required></label>
+    <label>Имейл<input name="imeyl" type="email" autocomplete="email" maxlength="254" required><small>Тук изпращаме потвърждението.</small></label>
+    <label id="telefonat">Телефон<input name="telefon" type="tel" autocomplete="tel" maxlength="30"><small id="telefon-kak"></small></label>
+    <label>Накратко за случая (по желание)<textarea name="belezhka" maxlength="1000"></textarea><small>Не пишете ЕГН и здравни данни тук.</small></label></section>
+  <section class="karta kolona"><h2>Проверете и запазете</h2>
+    <dl class="fakti" id="obobshtenie"></dl>
+    <div id="usloviyata"></div>
+    <label class="otmetka"><input type="checkbox" name="saglasen"><span>Прочетох условията и <a href="/lichni-danni/" target="_blank">как пазите личните ми данни</a>.</span></label>
+    <p class="greshka" id="greshka" role="alert"></p>
+    <button class="buton" id="zapazi">Запазете часа</button></section>
+</form>
+</main>
+<footer>БУЛАДМИН ЕООД · <a href="mailto:call@buladmin.eu">call@buladmin.eu</a> · <a href="/lichni-danni/">Лични данни</a></footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
