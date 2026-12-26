@@ -21,12 +21,13 @@ export async function kray(env, osnova, code, proba) {
   if (!x.refresh_token || !String(x.scope ?? '').split(' ').includes(PRAVO)) throw new Error('Google не даде право за срещи');
   return x.refresh_token;
 }
-/** Нова стая. Влизането е по подразбиране за акаунта: непознат чака, докато екипът го пусне. */
+/** Нова стая с ограничен достъп: само домакинът влиза направо, всички други чакат да ги пусне. */
 export async function staya(env, klyuch) {
   const { access_token } = await token(env, { grant_type: 'refresh_token', refresh_token: klyuch });
-  const r = await fetch('https://meet.googleapis.com/v2/spaces', { method: 'POST', headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' }, body: '{}' });
+  const r = await fetch('https://meet.googleapis.com/v2/spaces', { method: 'POST', headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ config: { accessType: 'RESTRICTED' } }) });
   const x = await r.json().catch(() => ({}));
   if (!r.ok || !vrazkaLi(x.meetingUri)) throw new Error(`Google Meet ${r.status} ${x.error?.status ?? ''}`);
+  if (x.config?.accessType !== 'RESTRICTED') console.error('Google Meet: стаята не е с ограничен достъп', x.config?.accessType);
   return x.meetingUri;
 }
 export const vrazkaLi = (x) => typeof x === 'string' && /^https:\/\/meet\.google\.com\/[a-z0-9-]{3,60}$/.test(x);

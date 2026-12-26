@@ -106,6 +106,7 @@ test('писмата: до клиента с календар и връзка з
   await budilnik();
   expect(s.pisma.map((p) => p.zaglavie.split(':')[0])).toEqual(['Часът ви е отказан', 'Отказан час']);
   expect(s.stai).toBe(1);
+  expect(s.dostap).toBe('RESTRICTED');
 });
 test('без Google писмото тръгва, а екипът слага връзката на ръка', async () => {
   const x = brauzar(), ch = await svobodni(x), u = await ekip(), s = await sreda({ meet: 400 });
