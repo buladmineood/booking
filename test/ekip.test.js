@@ -81,6 +81,46 @@ test('операторът не може да пипа екипа и настр�
   await u.api('operator/izvadi', { imeyl: 'elena@example.com' });
   expect((await x.api('operator/nastroyki')).status).toBe(404);
 });
+test('изтрит вид изчезва, а записаните по него остават', async () => {
+  const x = await ekip(), k = brauzar();
+  await x.api('operator/vid', { ...VID, potvarzhdenie: false, otkazDo: 48 });
+  const { id } = (await x.api('nachalo')).x.vidove.at(-1), ch = await svobodni(x, id);
+  const { x: r } = await k.api('rezerviray', gost({ vid: id, nachalo: ch.at(-1) }));
+  const sledZapis = await svobodni(x, id);
+  expect((await x.api('operator/nastroyki')).x.vidove.find((v) => v.id === id).predstoyat).toBe(1);
+  expect((await k.api('operator/iztriyvid', { id })).status).toBe(401);
+  expect((await x.api('operator/iztriyvid', { id })).status).toBe(200);
+  for (const v of [(await x.api('nachalo')).x.vidove, (await x.api('operator/nastroyki')).x.vidove]) expect(v.some((y) => y.id === id)).toBe(false);
+  expect((await k.api('rezerviray', gost({ vid: id, nachalo: sledZapis[0] }))).status).toBe(404);
+  expect((await x.api('operator/vid', { ...VID, id })).status).toBe(404);
+  expect((await x.api('operator/iztriyvid', { id })).status).toBe(404);
+  expect((await x.api('operator/nova', { vid: id, kade: 'bg', nachin: 'telefon', ime: 'А', telefon: '0888999888', data: delnik(12), chas: '10:00' })).status).toBe(422);
+  const { x: m } = await k.api('moya', { klyuch: r.klyuch });
+  expect(m.nachalo - m.srok).toBe(48 * 3_600_000); // срокът на вида още важи
+  expect((await k.api('moya/premesti', { klyuch: r.klyuch, nachalo: sledZapis[0] })).status).toBe(200);
+  await x.api('operator/vid', VID); // без резервации се маха веднага
+  const prazen = (await x.api('nachalo')).x.vidove.at(-1).id;
+  expect((await x.api('operator/iztriyvid', { id: prazen })).status).toBe(200);
+});
+test('известията стигат до всеки от екипа, без този, който е записал', async () => {
+  const x = await ekip(), ch = await svobodni(x), s = await sreda();
+  await x.api('operator/ekip', { imeyl: 'operator@example.com' });
+  await budilnik(); s.pisma.length = 0;
+  const { x: r } = await brauzar().api('rezerviray', gost({ nachalo: ch[80] }));
+  await budilnik();
+  const nova = s.pisma.find((p) => p.zaglavie.startsWith('Нова резервация'));
+  expect(nova.vsichki).toEqual(['booking@buladmin.eu', ADMINI, 'operator@example.com']);
+  expect(s.pisma.find((p) => p.zaglavie.startsWith('Часът ви')).vsichki).toHaveLength(1);
+  s.pisma.length = 0;
+  expect((await x.api('operator/nova', { vid: 1, kade: 'bg', nachin: 'telefon', ime: 'От екипа', imeyl: '', telefon: '0888999888', data: delnik(15), chas: '20:30', izvan: true })).status).toBe(200);
+  await budilnik();
+  expect(s.pisma).toHaveLength(1);
+  expect(s.pisma[0].vsichki).toEqual(['booking@buladmin.eu', 'operator@example.com']);
+  expect(s.pisma[0].html).toContain('Мария Петрова записа час вместо клиента');
+  await x.api('operator/izvadi', { imeyl: 'operator@example.com' }); s.pisma.length = 0;
+  await brauzar().api('moya/otkazhi', { klyuch: r.klyuch }); await budilnik();
+  expect(s.pisma.find((p) => p.zaglavie.startsWith('Отказан час')).vsichki).not.toContain('operator@example.com');
+});
 test('писмата: до клиента с календар и връзка за Meet, и до екипа', async () => {
   const x = brauzar(), ch = await svobodni(x), s = await sreda();
   await budilnik(); s.pisma.length = 0;

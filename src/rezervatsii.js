@@ -36,6 +36,8 @@ export class Rezervatsii extends DurableObject {
       CREATE TABLE IF NOT EXISTS granitsi (klyuch TEXT PRIMARY KEY, broy INTEGER NOT NULL, do INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS ekip (imeyl TEXT PRIMARY KEY, ot INTEGER NOT NULL);
     `);
+    // Изтрит вид остава в базата, докато има резервации по него: по него се смята срокът за промяна.
+    if (!this.#edin("SELECT 1 AS x FROM pragma_table_info('vidove') WHERE name = 'iztrit'")) this.sql.exec('ALTER TABLE vidove ADD COLUMN iztrit INTEGER NOT NULL DEFAULT 0');
     if (!this.#nastroyka('tayna')) {
       this.#zapazi('tayna', slucheen());
       this.#zapishiVid(PARVI_VID);
@@ -77,10 +79,13 @@ export class Rezervatsii extends DurableObject {
   }
   async izlez(t) { this.sql.exec('DELETE FROM sesii WHERE hash = ?', await hash(t)); }
   /** Влезлият човек и ролята му, или null. */
+  #upraviteli() { return poshta(this.env.ADMINI).split(/[\s,;]+/).filter(Boolean); }
+  /** Общата поща и всеки от екипа, без този, който сам е направил промяната. */
+  #poluchateli(bez) { return [...new Set([this.#nastroyka('izvestiya') || this.env.PODATEL, ...this.#upraviteli(), ...this.#vsichki('SELECT imeyl FROM ekip ORDER BY imeyl').map((e) => e.imeyl)])].filter((m) => m && m !== bez); }
   async koy(t) {
     const s = this.#edin('SELECT profil, imeyl, ime, sKod FROM sesii WHERE hash = ? AND do > ?', await hash(t), Date.now());
     if (!s) return null;
-    const upravitel = poshta(this.env.ADMINI).split(/[\s,;]+/).includes(s.imeyl);
+    const upravitel = this.#upraviteli().includes(s.imeyl);
     return { ...s, sKod: Boolean(s.sKod), rolya: upravitel ? 'upravitel' : this.#edin('SELECT 1 AS x FROM ekip WHERE imeyl = ?', s.imeyl) ? 'operator' : null };
   }
   /** Код по имейл за човек от екипа, който е влязъл без код от телефона. */
@@ -276,7 +281,7 @@ export class Rezervatsii extends DurableObject {
       }
       case 'POST nova': {
         const vid = this.#vid(t.vid), kade = t.kade === 'chuzhbina' ? 'chuzhbina' : 'bg', nachin = String(t.nachin ?? '');
-        if (!vid) return otkaz(422, 'Изберете вид резервация.');
+        if (!vid || vid.iztrit) return otkaz(422, 'Изберете вид резервация.');
         if (!Object.hasOwn(NACHINI, nachin)) return otkaz(422, 'Изберете начин за разговор.');
         const chovek = this.#chovek(t, kade, nachin, true);
         if (chovek.greshka) return chovek;
@@ -285,6 +290,7 @@ export class Rezervatsii extends DurableObject {
         const id = this.#vpishi(vid, { ...chovek, nachalo: c.nachalo, kade, nachin, sastoyanie: 'potvardena', zona: 'Europe/Sofia', belezhka: tekst(t.belezhka, 1000) });
         this.#otbelezhi(id, koy, 'Записа час вместо клиента');
         this.#pismo('potvardena', id);
+        this.#pismo('ekip_nova', id, { zapisal: koy.ime, bez: az.imeyl });
         await this.#nasrochi();
         return { ok: true, id };
       }
@@ -335,7 +341,7 @@ export class Rezervatsii extends DurableObject {
       case 'GET nastroyki': {
         const google = this.#nastroyka('google');
         return {
-          vidove: this.#vsichki('SELECT id FROM vidove ORDER BY id').map(({ id }) => this.#vid(id)), vsichkiNachini: NACHINI, mesta: MESTA, upravitel, grafik: this.#nastroyka('grafik'), praznitsi: this.#nastroyka('praznitsi'),
+          vidove: this.#vsichki('SELECT id FROM vidove WHERE iztrit = 0 ORDER BY id').map(({ id }) => ({ ...this.#vid(id), predstoyat: this.#edin(`SELECT COUNT(*) AS x FROM rezervatsii WHERE vid = ? AND ${AKTIVNI} AND kray > ?`, id, Date.now()).x })), vsichkiNachini: NACHINI, mesta: MESTA, upravitel, grafik: this.#nastroyka('grafik'), praznitsi: this.#nastroyka('praznitsi'),
           izklyucheniya: this.#vsichki('SELECT * FROM izklyucheniya WHERE data >= ? ORDER BY data', dataNa(Date.now())).map((x) => ({ ...x, chasove: JSON.parse(x.chasove) })),
           praznichni: [0, 1].flatMap((g) => [...praznitsi(Number(dataNa(Date.now()).slice(0, 4)) + g)]).filter(([d]) => d >= dataNa(Date.now())).sort().slice(0, 14),
           nastroyki: Object.fromEntries(['mesta', 'napomnyane', 'pazi', 'izvestiya', 'nachini'].map((k) => [k, this.#nastroyka(k)])),
@@ -346,8 +352,14 @@ export class Rezervatsii extends DurableObject {
       case 'POST vid': {
         const { vid, greshka } = chistVid(t);
         if (greshka) return otkaz(422, greshka);
-        if (t.id && !this.#vid(t.id)) return otkaz(404, 'Няма такъв вид резервация.');
+        if (t.id && (this.#vid(t.id)?.iztrit ?? 1)) return otkaz(404, 'Няма такъв вид резервация.');
         this.#zapishiVid(vid, t.id ? Number(t.id) : null);
+        return { ok: true };
+      }
+      case 'POST iztriyvid': {
+        if (this.#vid(t.id)?.iztrit ?? 1) return otkaz(404, 'Няма такъв вид резервация.');
+        this.sql.exec('UPDATE vidove SET iztrit = 1, aktiven = 0 WHERE id = ?', Number(t.id));
+        this.#chistiVidove();
         return { ok: true };
       }
       case 'POST grafik': {
@@ -433,15 +445,17 @@ export class Rezervatsii extends DurableObject {
       r = this.#edin('SELECT * FROM rezervatsii WHERE id = ?', rezervatsiya);
       if (!r || (zaSastoyanie && r.sastoyanie !== zaSastoyanie)) return;
     }
-    const do_ = pismo.startsWith('ekip') ? this.#nastroyka('izvestiya') || this.env.PODATEL : r.imeyl;
-    if (do_) await pisma.prati(this.env, do_, pismo, r, { ...JSON.parse(danni), klyuch: await this.#klyuch(r.id), srok: this.#srok(r) });
+    const oshte = JSON.parse(danni), do_ = pismo.startsWith('ekip') ? this.#poluchateli(oshte.bez) : [r.imeyl].filter(Boolean);
+    if (do_.length) await pisma.prati(this.env, do_, pismo, r, { ...oshte, klyuch: await this.#klyuch(r.id), srok: this.#srok(r) });
   }
+  #chistiVidove() { this.sql.exec('DELETE FROM vidove WHERE iztrit = 1 AND id NOT IN (SELECT vid FROM rezervatsii)'); }
   #chisti(sega) {
     const d = new Date(sega);
     d.setUTCMonth(d.getUTCMonth() - this.#nastroyka('pazi'));
     this.ctx.storage.transactionSync(() => {
       this.sql.exec('DELETE FROM zhurnal WHERE rezervatsiya IN (SELECT id FROM rezervatsii WHERE kray < ?)', d.getTime());
       this.sql.exec('DELETE FROM rezervatsii WHERE kray < ?', d.getTime());
+      this.#chistiVidove();
       for (const t of ['sesii', 'chakashti', 'granitsi']) this.sql.exec(`DELETE FROM ${t} WHERE do < ?`, sega);
       this.sql.exec('DELETE FROM izklyucheniya WHERE data < ?', plyusDni(dataNa(sega), -31));
       this.#zapazi('chisteno', sega);

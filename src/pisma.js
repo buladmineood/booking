@@ -24,7 +24,7 @@ const adresNa = (env, klyuch) => `${env.OSNOVA}/rezervatsiya/#${klyuch}`;
 export const kalendar = (env, r, klyuch) => ics(r, { nachin: NACHINI[r.nachin], adres: adresNa(env, klyuch) });
 
 /** Заглавието и съдържанието на писмото. Само от данни на резервацията, за да може да се провери в тест. */
-export function sastavi(env, pismo, r, { klyuch, srok, ot, otNas }) {
+export function sastavi(env, pismo, r, { klyuch, srok, ot, otNas, zapisal }) {
   const n = NACHINI[r.nachin], chuzhda = r.zona !== ZONA, chas = koga(r.nachalo), nomer = r.n + 1000;
   const vreme = [['Кога', `${esc(chas)} ч.${chuzhda ? ' българско време' : ''}`], ...(chuzhda ? [['При вас', `${esc(koga(r.nachalo, r.zona))} ч.<br><span style="font-weight:normal;color:#4A5A73">${esc(r.zona)}</span>`]] : [])];
   const kak = ['Как', r.vrazka && r.sastoyanie === 'potvardena' ? `${esc(n.ime)}<br><a href="${esc(r.vrazka)}" style="color:#10294C">${esc(r.vrazka)}</a>` : esc(n.ime)];
@@ -49,7 +49,7 @@ export function sastavi(env, pismo, r, { klyuch, srok, ot, otNas }) {
     sled: r.nachin === 'meet' && !r.vrazka && r.sastoyanie === 'potvardena' ? ['<b>Няма връзка за Google Meet.</b> Направете я или я поставете от резервацията.'] : [],
   }];
   Object.assign(x, {
-    ekip_nova: () => (r.sastoyanie === 'chaka' ? zaEkipa(`Чака потвърждение: ${chas}`, 'Нова заявка, която трябва да потвърдите.') : zaEkipa(`Нова резервация: ${chas}`, 'Клиент си запази час.')),
+    ekip_nova: () => (r.sastoyanie === 'chaka' ? zaEkipa(`Чака потвърждение: ${chas}`, 'Нова заявка, която трябва да потвърдите.') : zaEkipa(`Нова резервация: ${chas}`, zapisal ? `${esc(zapisal)} записа час вместо клиента.` : 'Клиент си запази час.')),
     ekip_premestena: () => zaEkipa(`Преместен час: ${chas}`, `Клиентът премести часа си от ${esc(koga(ot))} ч.${r.sastoyanie === 'chaka' ? ' Новият чака потвърждение.' : ''}`),
     ekip_otkazana: () => zaEkipa(`Отказан час: ${chas}`, 'Клиентът отказа часа си.'),
   });
@@ -57,13 +57,13 @@ export function sastavi(env, pismo, r, { klyuch, srok, ot, otNas }) {
   return { zaglavie, html: list(zaglavie, sadarzhanie), prilozhenie: prilozhi ? kalendar(env, r, klyuch) : null };
 }
 const b64 = (t) => { let s = ''; for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b); return btoa(s); };
-async function izprati(env, imeyl, { zaglavie, html, prilozhenie }) {
+async function izprati(env, imeyli, { zaglavie, html, prilozhenie }) {
   if (env.PRIMER) { console.log(`Писмо, което локално не се изпраща: ${zaglavie}`); return; }
   await graf(env).zayavka('POST', `/users/${encodeURIComponent(env.PODATEL)}/sendMail`, {
-    message: { subject: zaglavie, body: { contentType: 'HTML', content: html }, toRecipients: [{ emailAddress: { address: imeyl } }], ...(prilozhenie && { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: 'buladmin.ics', contentType: 'text/calendar; charset=utf-8; method=PUBLISH', contentBytes: b64(prilozhenie) }] }) },
+    message: { subject: zaglavie, body: { contentType: 'HTML', content: html }, toRecipients: imeyli.map((address) => ({ emailAddress: { address } })), ...(prilozhenie && { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: 'buladmin.ics', contentType: 'text/calendar; charset=utf-8; method=PUBLISH', contentBytes: b64(prilozhenie) }] }) },
     saveToSentItems: false,
   });
 }
 /** Хвърля грешка, когато Microsoft откаже: опашката опитва пак. */
-export const prati = (env, imeyl, pismo, r, oshte) => izprati(env, imeyl, sastavi(env, pismo, r, oshte));
-export const kod = (env, imeyl, k) => izprati(env, imeyl, { zaglavie: `Код за вход: ${k}`, html: list('Код за вход в резервациите', { uvod: [`Кодът е <b style="font-size:24px;letter-spacing:3px">${esc(k)}</b> и важи 10 минути.`, 'Ако не влизате вие, не го давайте на никого и ни пишете.'] }) });
+export const prati = (env, imeyli, pismo, r, oshte) => izprati(env, imeyli, sastavi(env, pismo, r, oshte));
+export const kod = (env, imeyl, k) => izprati(env, [imeyl], { zaglavie: `Код за вход: ${k}`, html: list('Код за вход в резервациите', { uvod: [`Кодът е <b style="font-size:24px;letter-spacing:3px">${esc(k)}</b> и важи 10 минути.`, 'Ако не влизате вие, не го давайте на никого и ни пишете.'] }) });
