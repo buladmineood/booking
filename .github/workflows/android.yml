@@ -10,7 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      # Хранилището е във формат SHA-256, който actions/checkout@v5 не сваля.
+      - run: git clone --depth 1 https://github.com/${{ github.repository }}.git .
       - run: JAVA_HOME=$JAVA_HOME_21_X64 gradle --no-daemon -p android assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: android/app/build/outputs/apk/release/app-release-unsigned.apk, if-no-files-found: error, retention-days: 14 }
