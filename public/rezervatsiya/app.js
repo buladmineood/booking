@@ -1,6 +1,7 @@
 // Една резервация: подробности, преместване и отказ. Ключът е след # и не стига до дневници.
 import { cheti, forma, prati } from '../obshto/api.js';
 import { $, h } from '../obshto/html.js';
+import { izvestiya } from '../obshto/izvestiya.js';
 import { gore } from '../obshto/gore.js';
 import { kalendar } from '../obshto/kalendar.js';
 import { BG, drug, koga } from '../obshto/vreme.js';
@@ -21,11 +22,12 @@ function pokazhi(saobshtenie) {
       <div class="butoni">${r.mozhe && h`<button type="button" class="buton" id="premesti">Преместете за друг час</button>`}${predstoi && h`<button type="button" class="buton vtori" id="fayl">Добавете в календара</button>`}${r.mozhe && h`<button type="button" class="buton opasen" id="otkazhi">Откажете часа</button>`}${r.sastoyanie === 'otkazana' && h`<a class="buton" href="/">Запазете друг час</a>`}</div>
       ${!r.minala && ['chaka', 'potvardena'].includes(r.sastoyanie) && h`<p class="s pod">${r.mozhe ? h`Промяна онлайн е възможна до ${koga(r.srok, zona())} ч.` : h`Срокът за промяна онлайн изтече. Пишете ни на <a href="mailto:call@buladmin.eu">call@buladmin.eu</a>.`}</p>`}
       <p class="greshka" id="greshka" role="alert"></p></section>
-    <div id="promyana"></div>
+    <div id="promyana"></div><div id="telefon"></div>
     ${r.usloviya && h`<section class="karta"><h2>Условия</h2><p class="usloviya">${r.usloviya}</p></section>`}`;
   $('#premesti')?.addEventListener('click', premesti);
   $('#otkazhi')?.addEventListener('click', otkazhi);
   $('#fayl')?.addEventListener('click', fayl);
+  if (!r.minala && ['chaka', 'potvardena'].includes(r.sastoyanie)) izvestiya($('#telefon'), 'moya/telefon', { klyuch }, 'Съобщаваме, ако променим часа ви, и ви напомняме за него.').catch(() => {});
   if (saobshtenie) $('h1').focus();
 }
 function premesti() {

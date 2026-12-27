@@ -66,6 +66,8 @@ f.addEventListener('submit', async (e) => {
 
 try {
   x = await cheti('nachalo');
+  // Приложението тръгва оттук. Екипът отива направо в календара си.
+  if (new URLSearchParams(location.search).has('app')) { if (x.az?.ekip) location.replace('/operator/'); else history.replaceState(null, '', '/'); }
   gore(x);
   if (new URLSearchParams(location.search).get('greshka') === 'vhod') { $('#obshta').textContent = 'Влизането не успя. Опитайте пак или запазете час без профил.'; history.replaceState(null, '', '/'); }
   if (!x.vidove.length) $('#uvod').textContent = 'В момента не приемаме резервации онлайн. Пишете ни на call@buladmin.eu.';

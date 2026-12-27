@@ -56,6 +56,17 @@ export function sastavi(env, pismo, r, { klyuch, srok, ot, otNas, zapisal }) {
   const [zaglavie, sadarzhanie] = x[pismo]();
   return { zaglavie, html: list(zaglavie, sadarzhanie), prilozhenie: prilozhi ? kalendar(env, r, klyuch) : null };
 }
+/** Известието на телефона. Вижда се и на заключен екран, затова е без имена и без причина за отказ. */
+export function izvestie(pismo, r, { klyuch, ot }) {
+  const ekip = pismo.startsWith('ekip'), chas = `${koga(r.nachalo, ekip ? ZONA : r.zona)} ч.`, n = NACHINI[r.nachin].ime;
+  const [zaglavie, tekst] = {
+    potvardena: ['Часът ви е потвърден', chas], premestena: ['Часът ви е преместен', `Новият час: ${chas}`], otkazana: ['Часът ви е отказан', chas],
+    napomnyane: ['Предстои ви разговор', `${chas} ${n}.`], vrazka: ['Имате връзка за срещата', chas],
+    ekip_nova: [r.sastoyanie === 'chaka' ? 'Резервация чака потвърждение' : 'Нова резервация', `${chas} ${r.vidIme}, ${n}.`],
+    ekip_premestena: ['Клиент премести часа си', `${chas} Беше ${koga(ot)} ч.`], ekip_otkazana: ['Клиент отказа часа си', `${chas} ${r.vidIme}.`],
+  }[pismo];
+  return { zaglavie, tekst, adres: ekip ? `/operator/#r=${r.id}` : `/rezervatsiya/#${klyuch}`, etiket: `${ekip ? 'ekip' : 'r'}-${r.id}` };
+}
 const b64 = (t) => { let s = ''; for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b); return btoa(s); };
 async function izprati(env, imeyli, { zaglavie, html, prilozhenie }) {
   if (env.PRIMER) { console.log(`Писмо, което локално не се изпраща: ${zaglavie}`); return; }

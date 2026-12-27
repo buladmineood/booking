@@ -1,4 +1,5 @@
 // Връзката на екраните със сървъра. Грешката носи текста от сървъра и кода му.
+navigator.serviceWorker?.register('/sw.js').catch(() => {}); // известията и страницата без интернет
 async function zayavka(pat, telo) {
   let r;
   try { r = await fetch(`/api/${pat}`, telo === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(telo) }); } catch { throw new Error('Няма връзка. Проверете интернета и опитайте пак.'); }

@@ -90,9 +90,10 @@ export default {
       case 'POST moya/svobodni': return kato(await danni.svobodniZaMoya(t.klyuch, t.ot, t.do));
       case 'POST moya/premesti': return kato(await danni.premestiMoya(t.klyuch, t.nachalo));
       case 'POST moya/otkazhi': return kato(await danni.otkazhiMoya(t.klyuch, t.prichina));
+      case 'POST moya/telefon': return kato(await danni.telefonMoya(t.klyuch, t));
       case 'POST moya/kalendar': { const f = await danni.kalendar(t.klyuch); return f ? otgovor({ ics: f }) : otkaz(404, 'Няма такава резервация.'); }
       case 'POST izlez':
-        if (token) await danni.izlez(token);
+        if (token) await danni.izlez(token, t.endpoint);
         { const r = otgovor({ kam: `${env.ID_ADRES}/izhod/?ot=booking` }); r.headers.append('Set-Cookie', biskvitka('sesiya', '', 0)); return r; }
     }
 

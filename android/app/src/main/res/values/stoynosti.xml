@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">БУЛАДМИН</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://booking.buladmin.eu\"}},{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://id.buladmin.eu\"}}]</string>
+    <string-array name="oshte_saytove" translatable="false"><item>https://id.buladmin.eu</item></string-array>
+    <color name="navy">#10294C</color>
+    <color name="fon">#FBFAF7</color>
+</resources>

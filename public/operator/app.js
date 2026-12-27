@@ -1,5 +1,6 @@
 // Екранът на екипа: календар, търсене, видове резервации, работно време и настройки.
 import { cheti, forma, prati } from '../obshto/api.js';
+import { izlez, izvestiya } from '../obshto/izvestiya.js';
 import { $, h } from '../obshto/html.js';
 import { SASTOYANIYA } from '../obshto/sastoyaniya.js';
 import { chas, data, denNa, denNomer, koga, plyus } from '../obshto/vreme.js';
@@ -183,7 +184,7 @@ async function nastroyki(saobshtenie) {
   const n = await op('nastroyki'), s = n.nastroyki, rez = new URLSearchParams(location.search).get('google');
   if (rez) { history.replaceState(null, '', '/operator/#nastroyki'); saobshtenie = rez === 'da' ? 'Акаунтът в Google е свързан.' : 'Google не се свърза. Опитайте пак и разрешете достъпа до срещите.'; }
   const zakl = n.upravitel ? '' : 'disabled';
-  ekran.innerHTML = h`<h1>Настройки</h1><p class="saobshtenie" role="status">${saobshtenie}</p>${!n.upravitel && h`<p class="s">Променя ги само управител.</p>`}
+  ekran.innerHTML = h`<h1>Настройки</h1><p class="saobshtenie" role="status">${saobshtenie}</p><div id="telefon"></div>${!n.upravitel && h`<p class="s">Останалото променя само управител.</p>`}
     <form class="karta" id="f-nastr"><fieldset ${zakl}><h2>Как се чуваме</h2>${Object.entries(n.mesta).map(([m, ime]) => h`<div class="den"><b>${ime}</b><div class="otmetki">${Object.entries(n.vsichkiNachini).map(([k, y]) => h`<label class="otmetka"><input type="checkbox" name="${m}" value="${k}" ${s.nachini[m].includes(k) ? 'checked' : ''}>${y.ime}</label>`)}</div></div>`)}</fieldset>
       <fieldset ${zakl}><div class="tri"><label>Срещи по едно и също време<input type="number" name="mesta" value="${s.mesta}" min="1" max="20" required><small>Колко души от екипа приемат едновременно.</small></label><label>Напомняне, часа по-рано<input type="number" name="napomnyane" value="${s.napomnyane}" min="0" max="168" required><small>0 го изключва.</small></label><label>Пазим резервациите, месеца<input type="number" name="pazi" value="${s.pazi}" min="1" max="60" required><small>След това се изтриват сами. Ако го смените, поправете срока и в „Лични данни“.</small></label></div></fieldset>
       <fieldset ${zakl}><label>Обща поща за известия<input type="email" name="izvestiya" value="${s.izvestiya}" placeholder="booking@buladmin.eu"><small>Празно: booking@buladmin.eu. Операторите и управителите получават известията и на своя имейл.</small></label></fieldset>
@@ -191,6 +192,7 @@ async function nastroyki(saobshtenie) {
     <section class="karta"><h2>Google Meet</h2><p>${!n.google.vklyuchen ? 'Ключовете за Google не са въведени на сървъра. Връзките се слагат на ръка от резервацията.' : n.google.svarzan ? `Свързан от ${koga(n.google.ot)} ч. Всяка потвърдена среща получава своя връзка. Влезте в срещата с този акаунт: клиентът чака, докато го пуснете.` : 'Не е свързан. Докато не е, връзките се слагат на ръка от резервацията.'}</p>${n.google.greshka && h`<p class="greshka">${n.google.greshka}</p>`}
       ${n.upravitel && n.google.vklyuchen && h`<div class="butoni"><a class="buton ${n.google.svarzan ? 'vtori' : ''}" href="/api/google/nachalo">${n.google.svarzan ? 'Свържете друг акаунт' : 'Свържете акаунт в Google'}</a>${n.google.svarzan && h`<button type="button" class="link" id="bez-google">Изключете</button>`}</div>`}</section>
     ${n.ekip && h`<section class="karta"><h2>Екип</h2><p class="s">Влизат с профила си в БУЛАДМИН с този имейл и с код от телефона или от пощата. Виждат резервациите и графика и получават писмо при нова, преместена или отказана от клиента резервация. Управителите са в настройките на сървъра.</p>${n.ekip.map((e) => h`<div class="red"><p>${e.imeyl}</p><button type="button" class="link" data-izvadi="${e.imeyl}">Махнете</button></div>`)}<form id="f-ekip" class="pod"><label>Имейл на служител<input type="email" name="imeyl" maxlength="254" required></label><p class="greshka" role="alert"></p><div class="butoni"><button class="buton vtori">Добавете</button></div></form></section>`}`;
+  izvestiya($('#telefon'), 'operator/telefon', {}, 'За всяка нова резервация и когато клиент премести или откаже часа си.').catch(() => {});
   forma($('#f-nastr'), async (d) => { await op('nastroyki', { ...Object.fromEntries(d), nachini: { bg: d.getAll('bg'), chuzhbina: d.getAll('chuzhbina') } }); await nastroyki('Запазено.'); scrollTo(0, 0); });
   if ($('#f-ekip')) forma($('#f-ekip'), async (d) => { await op('ekip', { imeyl: d.get('imeyl') }); await nastroyki('Служителят е добавен.'); });
   for (const b of ekran.querySelectorAll('[data-izvadi]')) b.addEventListener('click', () => op('izvadi', { imeyl: b.dataset.izvadi }).then(() => nastroyki('Служителят вече няма достъп.')).catch(greshkata));
@@ -210,7 +212,7 @@ function kod() {
   $('#prati').addEventListener('click', async (e) => { e.target.disabled = true; $('#g-kod').textContent = ''; try { await op('kod', {}); $('#f-kod').hidden = false; $('#f-kod').kod.focus(); e.target.textContent = 'Изпратете нов код'; } catch (g) { $('#g-kod').textContent = g.message; } e.target.disabled = false; });
   forma($('#f-kod'), async (d) => { await op('proverikod', { kod: d.get('kod') }); location.reload(); });
 }
-$('#izlez').addEventListener('click', async () => location.assign((await prati('izlez')).kam));
+$('#izlez').addEventListener('click', () => izlez());
 try {
   az = await op('az');
   $('#koy').textContent = az.ime;

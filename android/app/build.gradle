@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace = 'eu.buladmin.booking'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'eu.buladmin.booking'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+    // Без подпис: podpishi.mjs го слага на компютъра, на който е ключът.
+    buildTypes { release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

@@ -7,6 +7,7 @@ import { MESTA, NACHINI, chistTelefon } from './nachini.js';
 import { NACHALNI, PARVI_VID, chistVid, chistiNastroyki, imeylLi, poshta, red, tekst } from './pravila.js';
 import { podpis } from './vlizane.js';
 import * as meet from './meet.js';
+import * as izvestiya from './izvestiya.js';
 import * as pisma from './pisma.js';
 
 export const SESIYA_MS = 12 * CHAS;
@@ -35,6 +36,7 @@ export class Rezervatsii extends DurableObject {
       CREATE TABLE IF NOT EXISTS chakashti (hash TEXT PRIMARY KEY, danni TEXT NOT NULL, do INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS granitsi (klyuch TEXT PRIMARY KEY, broy INTEGER NOT NULL, do INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS ekip (imeyl TEXT PRIMARY KEY, ot INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS telefoni (komu TEXT NOT NULL, endpoint TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, ot INTEGER NOT NULL, PRIMARY KEY (komu, endpoint));
     `);
     // Изтрит вид остава в базата, докато има резервации по него: по него се смята срокът за промяна.
     if (!this.#edin("SELECT 1 AS x FROM pragma_table_info('vidove') WHERE name = 'iztrit'")) this.sql.exec('ALTER TABLE vidove ADD COLUMN iztrit INTEGER NOT NULL DEFAULT 0');
@@ -50,7 +52,11 @@ export class Rezervatsii extends DurableObject {
   #nastroyka(ime) { const r = this.#edin('SELECT stoynost FROM nastroyki WHERE ime = ?', ime); return r ? JSON.parse(r.stoynost) : NACHALNI[ime] ?? null; }
   #zapazi(ime, x) { this.sql.exec('INSERT OR REPLACE INTO nastroyki VALUES (?, ?)', ime, JSON.stringify(x)); }
   #otbelezhi(id, koy, kakvo) { this.sql.exec('INSERT INTO zhurnal (rezervatsiya, koga, koy, ekip, kakvo) VALUES (?, ?, ?, ?, ?)', id, Date.now(), koy.ime, koy.ekip ? 1 : 0, kakvo); }
-  #pismo(pismo, id, danni = {}) { this.sql.exec('INSERT INTO opashka (pismo, rezervatsiya, danni, sled) VALUES (?, ?, ?, ?)', pismo, id, JSON.stringify(danni), Date.now()); }
+  #pismo(pismo, id, danni = {}) {
+    const red = (ime) => this.sql.exec('INSERT INTO opashka (pismo, rezervatsiya, danni, sled) VALUES (?, ?, ?, ?)', ime, id, JSON.stringify(danni), Date.now());
+    red(pismo);
+    if (this.#telefoni(pismo, id, danni).length) red(`tel_${pismo}`); // след писмото, защото то прави стаята в Google Meet
+  }
   /** true, докато броят за срока не е надхвърлен. */
   #dopuska(klyuch, nay, srok) {
     const sega = Date.now(), r = this.#edin('SELECT broy FROM granitsi WHERE klyuch = ? AND do > ?', klyuch, sega);
@@ -77,7 +83,42 @@ export class Rezervatsii extends DurableObject {
     this.sql.exec('INSERT INTO sesii (hash, profil, imeyl, ime, sKod, do) VALUES (?, ?, ?, ?, ?, ?)', await hash(t), profil, imeyl, ime, sKod ? 1 : 0, Date.now() + SESIYA_MS);
     return t;
   }
-  async izlez(t) { this.sql.exec('DELETE FROM sesii WHERE hash = ?', await hash(t)); }
+  async izlez(t, endpoint) {
+    const s = this.#edin('DELETE FROM sesii WHERE hash = ? RETURNING imeyl', await hash(t));
+    if (s && endpoint) this.sql.exec('DELETE FROM telefoni WHERE komu = ? AND endpoint = ?', `ekip:${s.imeyl}`, String(endpoint));
+  }
+
+  // ---- известия на телефона
+  async #klyuchTelefoni() {
+    let k = this.#nastroyka('telefoni');
+    if (!k) { const nov = await izvestiya.novKlyuch(); k = this.#nastroyka('telefoni') ?? nov; this.#zapazi('telefoni', k); }
+    return k;
+  }
+  /** Пита, включва или изключва известията за един телефон. `komu` е „r:“ и резервация или „ekip:“ и имейл. */
+  async #telefon(komu, t) {
+    const { yaven } = await this.#klyuchTelefoni(), endpoint = String(t.abonament?.endpoint ?? '');
+    if (t.vklyuchi === true) {
+      const a = izvestiya.chistAbonament(t.abonament);
+      if (!a) return otkaz(422, 'Този браузър не поддържа известията ни.');
+      this.sql.exec('INSERT OR REPLACE INTO telefoni VALUES (?, ?, ?, ?, ?)', komu, a.endpoint, a.p256dh, a.auth, Date.now());
+      this.sql.exec('DELETE FROM telefoni WHERE komu = ?1 AND endpoint NOT IN (SELECT endpoint FROM telefoni WHERE komu = ?1 ORDER BY ot DESC, rowid DESC LIMIT 5)', komu);
+    } else if (t.vklyuchi === false) this.sql.exec('DELETE FROM telefoni WHERE komu = ? AND endpoint = ?', komu, endpoint);
+    return { klyuch: yaven, vklyucheni: Boolean(this.#edin('SELECT 1 AS x FROM telefoni WHERE komu = ? AND endpoint = ?', komu, endpoint)) };
+  }
+  async telefonMoya(klyuch, t) { const r = await this.#poKlyuch(klyuch); return r ? this.#telefon(`r:${r.id}`, t) : NYAMA; }
+  #eEkip(imeyl) { return this.#upraviteli().includes(imeyl) || Boolean(this.#edin('SELECT 1 AS x FROM ekip WHERE imeyl = ?', imeyl)); }
+  /** Кои телефони получават известие. Отказът на самия клиент не му се съобщава. */
+  #telefoni(pismo, id, { bez, otNas }) {
+    if (pismo.startsWith('ekip')) return this.#vsichki("SELECT * FROM telefoni WHERE komu LIKE 'ekip:%'").filter(({ komu }) => komu.slice(5) !== bez && this.#eEkip(komu.slice(5)));
+    return pismo === 'poluchena' || (pismo === 'otkazana' && !otNas) ? [] : this.#vsichki('SELECT * FROM telefoni WHERE komu = ?', `r:${id}`);
+  }
+  async #naTelefona(pismo, r, danni) {
+    const x = pisma.izvestie(pismo, r, { ...danni, klyuch: await this.#klyuch(r.id) }), k = await this.#klyuchTelefoni();
+    // Без повторен опит: писмото е сигурният път, а закъсняло известие само пречи.
+    await Promise.all(this.#telefoni(pismo, r.id, danni).map(async (t) => {
+      try { if (!(await izvestiya.prati(k, this.env.PODATEL, t, x))) this.sql.exec('DELETE FROM telefoni WHERE endpoint = ?', t.endpoint); } catch (g) { console.error('Известие на телефон:', g?.message); }
+    }));
+  }
   /** Влезлият човек и ролята му, или null. */
   #upraviteli() { return poshta(this.env.ADMINI).split(/[\s,;]+/).filter(Boolean); }
   /** Общата поща и всеки от екипа, без този, който сам е направил промяната. */
@@ -86,7 +127,7 @@ export class Rezervatsii extends DurableObject {
     const s = this.#edin('SELECT profil, imeyl, ime, sKod FROM sesii WHERE hash = ? AND do > ?', await hash(t), Date.now());
     if (!s) return null;
     const upravitel = this.#upraviteli().includes(s.imeyl);
-    return { ...s, sKod: Boolean(s.sKod), rolya: upravitel ? 'upravitel' : this.#edin('SELECT 1 AS x FROM ekip WHERE imeyl = ?', s.imeyl) ? 'operator' : null };
+    return { ...s, sKod: Boolean(s.sKod), rolya: upravitel ? 'upravitel' : this.#eEkip(s.imeyl) ? 'operator' : null };
   }
   /** Код по имейл за човек от екипа, който е влязъл без код от телефона. */
   async novKod(t, profil) {
@@ -277,7 +318,7 @@ export class Rezervatsii extends DurableObject {
       }
       case 'POST edna': {
         if (this.#dopuska(`otvori|${az.imeyl}|${r.id}`, 1, CHAS)) this.#otbelezhi(r.id, koy, 'Отвори резервацията');
-        return { ...this.#zaEkipa(r), minuti: (r.kray - r.nachalo) / MIN, chakaPismo: Boolean(this.#edin("SELECT 1 AS x FROM opashka WHERE rezervatsiya = ? AND pismo NOT LIKE 'ekip%'", r.id)), hod: this.#vsichki('SELECT koga, koy, ekip, kakvo FROM zhurnal WHERE rezervatsiya = ? ORDER BY n DESC', r.id) };
+        return { ...this.#zaEkipa(r), minuti: (r.kray - r.nachalo) / MIN, chakaPismo: Boolean(this.#edin("SELECT 1 AS x FROM opashka WHERE rezervatsiya = ? AND pismo NOT LIKE 'ekip%' AND pismo NOT LIKE 'tel%'", r.id)), hod: this.#vsichki('SELECT koga, koy, ekip, kakvo FROM zhurnal WHERE rezervatsiya = ? ORDER BY n DESC', r.id) };
       }
       case 'POST nova': {
         const vid = this.#vid(t.vid), kade = t.kade === 'chuzhbina' ? 'chuzhbina' : 'bg', nachin = String(t.nachin ?? '');
@@ -391,7 +432,11 @@ export class Rezervatsii extends DurableObject {
         this.sql.exec('INSERT OR IGNORE INTO ekip VALUES (?, ?)', m, Date.now());
         return { ok: true };
       }
-      case 'POST izvadi': this.sql.exec('DELETE FROM ekip WHERE imeyl = ?', poshta(t.imeyl)); return { ok: true };
+      case 'POST izvadi':
+        this.sql.exec('DELETE FROM ekip WHERE imeyl = ?', poshta(t.imeyl));
+        if (!this.#eEkip(poshta(t.imeyl))) this.sql.exec('DELETE FROM telefoni WHERE komu = ?', `ekip:${poshta(t.imeyl)}`);
+        return { ok: true };
+      case 'POST telefon': return this.#telefon(`ekip:${az.imeyl}`, t);
       case 'POST izklyuchigoogle': this.sql.exec("DELETE FROM nastroyki WHERE ime = 'google'"); return { ok: true };
     }
     return otkaz(404, 'Няма такъв адрес.');
@@ -427,11 +472,13 @@ export class Rezervatsii extends DurableObject {
     if ((this.#nastroyka('chisteno') ?? 0) + DEN <= sega) this.#chisti(sega);
     await this.#nasrochi();
   }
-  async #izprati({ pismo, rezervatsiya, danni, opit }) {
+  async #izprati({ pismo: ime, rezervatsiya, danni, opit }) {
+    const telefon = ime.startsWith('tel_'), pismo = telefon ? ime.slice(4) : ime;
     let r = this.#edin('SELECT * FROM rezervatsii WHERE id = ?', rezervatsiya);
     // Докато писмото е чакало, резервацията може да се е променила. Тогава за новото има друго писмо.
     const zaSastoyanie = { poluchena: 'chaka', potvardena: 'potvardena', premestena: 'potvardena', napomnyane: 'potvardena', vrazka: 'potvardena', otkazana: 'otkazana' }[pismo];
     if (!r || (zaSastoyanie && r.sastoyanie !== zaSastoyanie) || (pismo === 'napomnyane' && r.nachalo < Date.now())) return;
+    if (telefon) return this.#naTelefona(pismo, r, JSON.parse(danni));
     const google = this.#nastroyka('google');
     if (r.nachin === 'meet' && !r.vrazka && r.sastoyanie === 'potvardena' && google) {
       try {
@@ -456,6 +503,7 @@ export class Rezervatsii extends DurableObject {
       this.sql.exec('DELETE FROM zhurnal WHERE rezervatsiya IN (SELECT id FROM rezervatsii WHERE kray < ?)', d.getTime());
       this.sql.exec('DELETE FROM rezervatsii WHERE kray < ?', d.getTime());
       this.#chistiVidove();
+      this.sql.exec("DELETE FROM telefoni WHERE komu LIKE 'r:%' AND substr(komu, 3) NOT IN (SELECT id FROM rezervatsii WHERE kray > ?)", sega);
       for (const t of ['sesii', 'chakashti', 'granitsi']) this.sql.exec(`DELETE FROM ${t} WHERE do < ?`, sega);
       this.sql.exec('DELETE FROM izklyucheniya WHERE data < ?', plyusDni(dataNa(sega), -31));
       this.#zapazi('chisteno', sega);
