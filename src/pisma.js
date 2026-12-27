@@ -20,7 +20,7 @@ function list(zaglavie, { uvod, redove = [], buton, sled = [] }, en = false) {
     buton ? p(`<a href="${esc(buton.adres)}" style="display:inline-block;background:#10294C;color:#FFFFFF;padding:13px 26px;border-radius:8px;text-decoration:none;font-weight:bold">${esc(buton.tekst)}</a>`) + p(`${en ? 'If you do not see a button, open this address:' : 'Ако не виждате бутон, отворете този адрес:'}<br><a href="${esc(buton.adres)}" style="color:#10294C;word-break:break-all">${esc(buton.adres)}</a>`, 'font-size:14px') : ''}${
     sled.map((r) => p(r)).join('')}${p((en ? 'BULADMIN<br>This is an automatic email. Questions: ' : 'БУЛАДМИН<br>Това писмо е автоматично. За въпроси: ') + '<a href="mailto:call@buladmin.eu" style="color:#10294C">call@buladmin.eu</a>', 'color:#4A5A73;font-size:14px;border-top:1px solid #DCD7CB;padding-top:16px')}</td></tr></table></td></tr></table></body></html>`;
 }
-const adresNa = (env, r, klyuch) => `${env.OSNOVA}/rezervatsiya/${r.ezik === 'en' ? '?ezik=en' : ''}#${klyuch}`;
+const adresNa = (env, r, klyuch) => `${env.OSNOVA}/rezervatsiya/#${klyuch}`;
 export const kalendar = (env, r, klyuch) => ics(r, { nachin: NACHINI[r.nachin], adres: adresNa(env, r, klyuch) });
 
 /** Заглавието и съдържанието на писмото. Само от данни на резервацията, за да може да се провери в тест. */
@@ -62,7 +62,7 @@ export function izvestie(pismo, r, { klyuch, ot }) {
   if (r.ezik === 'en' && !pismo.startsWith('ekip')) {
     const chas = koga(r.nachalo, r.zona, 'en-GB');
     const [zaglavie, tekst] = { potvardena: ['Your appointment is confirmed', chas], premestena: ['Your appointment was moved', `New time: ${chas}`], otkazana: ['Your appointment was cancelled', chas], napomnyane: ['You have an upcoming call', `${chas}. ${NACHINI[r.nachin].imeEn}.`], vrazka: ['Your meeting link is ready', chas] }[pismo];
-    return { zaglavie, tekst, adres: `/rezervatsiya/?ezik=en#${klyuch}`, etiket: `r-${r.id}` };
+    return { zaglavie, tekst, adres: `/rezervatsiya/#${klyuch}`, etiket: `r-${r.id}` };
   }
   const ekip = pismo.startsWith('ekip'), chas = `${koga(r.nachalo, ekip ? ZONA : r.zona)} ч.`, n = NACHINI[r.nachin].ime;
   const [zaglavie, tekst] = {
@@ -87,7 +87,7 @@ function poAngliyski(env, pismo, r, { klyuch, srok, ot, otNas }) {
     poluchena: () => [`We received your request for ${chas}`, { uvod: [zdravey, ot ? 'We received the new time you chose. We will email you when we confirm it.' : 'We received your request. The time is held for you and we will email you when we confirm it.'], redove, buton, sled: [promyana] }],
     potvardena: () => [`Your appointment is booked: ${chas}`, { uvod: [zdravey, kakShteSeChuem], redove, buton, sled: [promyana, ...usloviya] }],
     premestena: () => [`Your new time: ${chas}`, { uvod: [zdravey, `Your appointment was moved from ${esc(k(ot))}.`, kakShteSeChuem], redove, buton, sled: [promyana] }],
-    otkazana: () => [`Your appointment is cancelled: ${chas}`, { uvod: [zdravey, otNas ? 'We are sorry, we had to cancel your appointment.' : 'You cancelled your appointment.', ...(otNas && r.prichina ? [esc(r.prichina).replaceAll('\n', '<br>')] : [])], redove: osnovni, buton: { tekst: 'Book another time', adres: `${env.OSNOVA}/?ezik=en` } }],
+    otkazana: () => [`Your appointment is cancelled: ${chas}`, { uvod: [zdravey, otNas ? 'We are sorry, we had to cancel your appointment.' : 'You cancelled your appointment.', ...(otNas && r.prichina ? [esc(r.prichina).replaceAll('\n', '<br>')] : [])], redove: osnovni, buton: { tekst: 'Book another time', adres: `${env.OSNOVA}/` } }],
     napomnyane: () => [`Reminder: ${chas}`, { uvod: [zdravey, 'This is a reminder of your upcoming call with BULADMIN.', kakShteSeChuem], redove, buton, sled: [promyana] }],
     vrazka: () => [`Link for your meeting: ${chas}`, { uvod: [zdravey, kakShteSeChuem], redove, buton, sled: [promyana] }],
   }[pismo]();

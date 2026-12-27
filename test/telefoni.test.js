@@ -101,7 +101,7 @@ test('клиентът на английски получава писма и у
   expect(klient.zaglavie).toMatch(/^Your appointment is booked: \w+day/);
   expect(klient.html.replace(/Иван Иванов/g, '')).not.toMatch(/[а-я]/i);
   expect(new TextDecoder().decode(Uint8Array.from(atob(klient.prilozhenie.contentBytes), (c) => c.charCodeAt(0)))).toContain('SUMMARY:BULADMIN: Free consultation');
-  expect(klient.html).toContain(`/rezervatsiya/?ezik=en#${r.klyuch}`);
+  expect(klient.html).toContain(`/rezervatsiya/#${r.klyuch}`);
   expect(nash.zaglavie).toContain('Нова резервация');
   const moya = (await x.api('moya', { klyuch: r.klyuch })).x;
   expect(moya.usloviya).toContain('up to 30 minutes'); expect(moya.vidIme).toBe('Безплатна консултация');

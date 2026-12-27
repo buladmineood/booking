@@ -13,11 +13,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Пита сървъра за нови известия на около 15 минути, колкото най-често позволява Android, и при всяко отваряне. */
@@ -51,21 +46,9 @@ public class Izvestiya extends JobService {
 
     private static void proveri(Context c) {
         try {
-            HttpURLConnection v = (HttpURLConnection) new URL(Sayt.ADRES + "/api/telefon/novi").openConnection();
-            try {
-                v.setConnectTimeout(15_000);
-                v.setReadTimeout(15_000);
-                v.setInstanceFollowRedirects(false);
-                v.setRequestProperty("Cookie", Sayt.biskvitka(c));
-                v.setRequestProperty("User-Agent", "Android" + Sayt.UA);
-                if (v.getResponseCode() != 200) return;
-                ByteArrayOutputStream b = new ByteArrayOutputStream();
-                try (InputStream s = v.getInputStream()) { byte[] x = new byte[8192]; for (int n; (n = s.read(x)) > 0;) b.write(x, 0, n); }
-                JSONObject o = new JSONObject(b.toString("UTF-8"));
-                JSONArray i = o.getJSONArray("izvestiya");
-                for (int n = 0; n < i.length(); n++) pokazhi(c, i.getJSONObject(n));
-                if (!o.getBoolean("oshte")) { c.getSystemService(JobScheduler.class).cancel(RABOTA); Sayt.pamet(c).edit().putBoolean("izvestiya", false).apply(); }
-            } finally { v.disconnect(); }
+            JSONObject o = Mrezha.json(c, Sayt.ADRES, "telefon/novi", null);
+            for (JSONObject x : Json.obekti(o.optJSONArray("izvestiya"))) pokazhi(c, x);
+            if (!o.optBoolean("oshte")) { c.getSystemService(JobScheduler.class).cancel(RABOTA); Sayt.pamet(c).edit().putBoolean("izvestiya", false).apply(); }
         } catch (Exception e) { Log.w("booking", "Известията не се провериха: " + e); }
     }
 
