@@ -141,9 +141,13 @@ async function sIstinskite() {
 
 fs.mkdirSync('snimki', { recursive: true });
 adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
-const saytove = [['booking', '.'], ['id', '../id']].map(([ime, cwd]) => spawn('npx', ['cf', 'dev'], { cwd, detached: true, stdio: ['ignore', fs.openSync(`snimki/${ime}.log`, 'w'), 'inherit'] }));
+const saytove = [];
 try {
-  for (const a of [TUK, PROFILI]) if (!(await chakay(async () => (await fetch(a)).ok, 60))) throw new Error(`${a} не тръгна.`);
+  // Един след друг: пуснати заедно, понякога избират един и същ порт за дебъгване.
+  for (const [ime, cwd, adres] of [['booking', '.', TUK], ['id', '../id', PROFILI]]) {
+    saytove.push(spawn('npx', ['cf', 'dev'], { cwd, detached: true, stdio: ['ignore', fs.openSync(`snimki/${ime}.log`, 'w'), 'inherit'] }));
+    if (!(await chakay(async () => (await fetch(adres)).ok, 60))) throw new Error(`${adres} не тръгна.`);
+  }
   for (const chast of [sPrimerniDanni, sIstinskite]) {
     try { await chast(); } catch (g) { greshki++; console.log('НЕ ', chast.name, g.stack); snimka('spryana'); }
     const s = sriv(); if (s) { greshki++; console.log('НЕ  приложението падна\n', s); }
