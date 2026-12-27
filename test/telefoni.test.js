@@ -1,10 +1,11 @@
 // Известията на телефона: шифроването, кой ги получава и кога спират.
 import { env } from 'cloudflare:test';
 import { afterEach, expect, test, vi } from 'vitest';
-import { b64url } from '../src/obshti.js';
+import { b64url, hash64 } from '../src/obshti.js';
 import * as izvestiya from '../src/izvestiya.js';
-import { brauzar, budilnik, danni, gost, svobodni } from './pomosht.js';
-afterEach(() => vi.restoreAllMocks());
+import { brauzar, budilnik, danni, gost, sreda, svobodni } from './pomosht.js';
+const PRIMER = env.PRIMER;
+afterEach(() => { vi.restoreAllMocks(); env.PRIMER = PRIMER; });
 const otB64 = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 // Примерът от RFC 8291, раздел 5.
 const TEL = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' };
@@ -63,4 +64,45 @@ test('екипът получава известие, а изключеният,
   expect(await nova(68)).toEqual([a.endpoint]);
   await x.api('izlez', { endpoint: a.endpoint });
   expect(await nova(70)).toEqual([]);
+});
+test('приложението си взима известията само веднъж и само своите', async () => {
+  const x = await ekip(), k = brauzar(), ch = await svobodni(k), tel = 'a'.repeat(64);
+  expect((await x.api('telefon/novi')).x).toEqual({ izvestiya: [], oshte: false });
+  x.b.set('__Host-booking_telefon', tel);
+  expect((await x.api('operator/telefon', { vklyuchi: true })).x.vklyucheni).toBe(true);
+  await brauzar().api('rezerviray', gost({ nachalo: ch[75] })); await budilnik();
+  const chuzhd = brauzar(); chuzhd.b.set('__Host-booking_telefon', 'b'.repeat(64));
+  expect((await chuzhd.api('telefon/novi')).x.izvestiya).toEqual([]);
+  const { x: n } = await x.api('telefon/novi');
+  expect(n).toMatchObject({ oshte: true, izvestiya: [{ zaglavie: 'Нова резервация', adres: expect.stringMatching(/^\/operator\/#r=[0-9a-f]{32}$/) }] });
+  expect((await x.api('telefon/novi')).x.izvestiya).toEqual([]);
+  await x.api('izlez', {});
+  expect((await x.api('telefon/novi')).x.oshte).toBe(false);
+});
+test('входът през браузъра се предава само на приложението, което го е започнало', async () => {
+  const proba = 'c'.repeat(64), chovek = { profil: 'p', imeyl: 'app@example.com', ime: 'Ана', sKod: false }, app = await hash64(proba);
+  const zashto = (kod, p) => brauzar().zayavka(`/api/auth/prilozhenie?kod=${kod}&proba=${p}`);
+  const a = await danni().zapomni({ za: 'app', app, chovek }, 60_000);
+  expect((await zashto(a, 'd'.repeat(64))).headers.get('Location')).toBe('/?greshka=vhod');
+  expect((await zashto(a, proba)).headers.get('Location')).toBe('/?greshka=vhod'); // кодът е изхабен от грешния опит
+  expect((await zashto(await danni().zapomni({ za: 'id', app, chovek }, 60_000), proba)).headers.get('Location')).toBe('/?greshka=vhod');
+  const x = brauzar(), r = await x.zayavka(`/api/auth/prilozhenie?kod=${await danni().zapomni({ za: 'app', app, chovek }, 60_000)}&proba=${proba}`);
+  expect(r.headers.get('Location')).toBe('/?app');
+  expect((await x.api('nachalo')).x.az.imeyl).toBe('app@example.com');
+  const s = await brauzar().zayavka(`/api/auth/buladmin/start?app=${app}&idp=google`);
+  expect(s.headers.get('Location')).toMatch(/^https:\/\/id\.test\/oauth\/authorize\?.*&idp=google$/);
+  expect((await brauzar().zayavka('/api/auth/buladmin/start?idp=zlo')).headers.get('Location')).not.toContain('idp');
+});
+test('клиентът на английски получава писма и условия на английски, а екипът на български', async () => {
+  const x = brauzar(), ch = await svobodni(x), a = gost({ nachalo: ch[78], ezik: 'en', kade: 'chuzhbina', nachin: 'whatsapp', telefon: '+4915123456789', zona: 'Europe/Berlin' });
+  await budilnik(); const s = await sreda();
+  const { x: r } = await x.api('rezerviray', a); await budilnik();
+  const klient = s.pisma.find((p) => p.do === a.imeyl), nash = s.pisma.find((p) => p.do !== a.imeyl);
+  expect(klient.zaglavie).toMatch(/^Your appointment is booked: \w+day/);
+  expect(klient.html.replace(/Иван Иванов/g, '')).not.toMatch(/[а-я]/i);
+  expect(new TextDecoder().decode(Uint8Array.from(atob(klient.prilozhenie.contentBytes), (c) => c.charCodeAt(0)))).toContain('SUMMARY:BULADMIN: Free consultation');
+  expect(klient.html).toContain(`/rezervatsiya/?ezik=en#${r.klyuch}`);
+  expect(nash.zaglavie).toContain('Нова резервация');
+  const moya = (await x.api('moya', { klyuch: r.klyuch })).x;
+  expect(moya.usloviya).toContain('up to 30 minutes'); expect(moya.vidIme).toBe('Безплатна консултация');
 });

@@ -1,4 +1,5 @@
 // Сваля последния APK от GitHub, подписва го и го слага за публикуване. При първото пускане прави ключа.
+// Взима строежа на main; друг клон се посочва така: node android/podpishi.mjs --klon <име>
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -21,8 +22,9 @@ fs.writeFileSync(path.join(TUK, '../public/.well-known/assetlinks.json'), vrazka
 console.log(`Отпечатък: ${otpechatak}`);
 if (process.argv.includes('--samo-klyuch')) process.exit();
 
+const klon = process.argv.includes('--klon') ? process.argv[process.argv.indexOf('--klon') + 1] : 'main';
 const rab = path.join(TUK, 'build'); fs.rmSync(rab, { recursive: true, force: true }); fs.mkdirSync(rab);
-const [run] = JSON.parse(pusni('gh', ['run', 'list', '--workflow', 'android.yml', '--branch', 'main', '--status', 'success', '--limit', '1', '--json', 'databaseId,headSha', '--event', 'push']));
+const [run] = JSON.parse(pusni('gh', ['run', 'list', '--workflow', 'android.yml', '--branch', klon, '--status', 'success', '--limit', '1', '--json', 'databaseId,headSha', '--event', 'push']));
 if (!run) throw new Error('Няма готов строеж в GitHub.');
 pusni('gh', ['run', 'download', String(run.databaseId), '--name', 'apk', '--dir', rab]);
 const jar = path.join(rab, 'apksig.jar'), r = await fetch(`https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/${APKSIG}/apksig-${APKSIG}.jar`);

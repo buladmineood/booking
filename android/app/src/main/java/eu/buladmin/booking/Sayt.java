@@ -2,16 +2,20 @@ package eu.buladmin.booking;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.util.Base64;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 
 /** Адресите и тайните на приложението. */
 final class Sayt {
-    static final String BOOKING = "booking.buladmin.eu", ID = "id.buladmin.eu", ADRES = "https://" + BOOKING;
+    static final String ID = "id.buladmin.eu", ADRES = BuildConfig.ADRES; // booking.buladmin.eu, а при проба в емулатор localhost
     static final String UA = " BulAdminBooking/" + BuildConfig.VERSION_NAME;
 
     private Sayt() {}
+
+    /** Точно нашият сайт, а не негов подобен адрес. */
+    static boolean nash(Uri u) { return ADRES.equals(u.getScheme() + "://" + u.getAuthority()); }
 
     static SharedPreferences pamet(Context c) { return c.getSharedPreferences("booking", Context.MODE_PRIVATE); }
 

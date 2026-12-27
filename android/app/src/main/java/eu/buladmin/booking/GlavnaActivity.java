@@ -94,7 +94,7 @@ public class GlavnaActivity extends Activity {
             return;
         }
         String pat = u == null ? null : u.getPath();
-        boolean nash = u != null && "https".equals(u.getScheme()) && Sayt.BOOKING.equals(u.getAuthority()) && pat != null && (pat.equals("/rezervatsiya/") || pat.equals("/operator/"));
+        boolean nash = u != null && Sayt.nash(u) && pat != null && (pat.equals("/rezervatsiya/") || pat.equals("/operator/"));
         zaredi(nash ? u.toString() : Sayt.ADRES + "/?app");
     }
 
@@ -166,13 +166,12 @@ public class GlavnaActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest z) {
             Uri u = z.getUrl();
             String kade = u.getAuthority(), pat = String.valueOf(u.getPath());
-            String ot = String.valueOf(Uri.parse(String.valueOf(v.getUrl())).getAuthority());
-            if ("prilozhenie".equals(u.getScheme())) { if (Sayt.BOOKING.equals(ot)) otStranitsata(u); return true; }
+            if ("prilozhenie".equals(u.getScheme())) { if (Sayt.nash(Uri.parse(String.valueOf(v.getUrl())))) otStranitsata(u); return true; }
             if ("https".equals(u.getScheme()) && Sayt.ID.equals(kade)) {
                 for (String koy : new String[] { "google", "microsoft" }) if (pat.equals("/api/oauth/" + koy + "/nachalo")) { vhodVBrauzara(koy); return true; }
                 return false;
             }
-            if ("https".equals(u.getScheme()) && Sayt.BOOKING.equals(kade)) {
+            if (Sayt.nash(u)) {
                 // Свързването на Google Meet също минава през Google и иска браузър, в който управителят е влязъл.
                 if (pat.equals("/api/google/nachalo")) { navan(Uri.parse(Sayt.ADRES + "/operator/#nastroyki")); return true; }
                 return false;
