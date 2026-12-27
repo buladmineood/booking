@@ -32,12 +32,14 @@ async function stranitsa() {
 }
 
 async function sPrimerniDanni() {
+  // Chrome е изключен до входа с Google: всичко преди него трябва да работи без него.
+  adb('shell', 'pm', 'disable-user', '--user', '0', 'com.android.chrome');
   adb('reverse', 'tcp:8791', 'tcp:8791');
   adb('install', 'android/app/build/outputs/apk/debug/app-debug.apk');
   pusni(); let s = await stranitsa();
   proveri('формата за записване се вижда', await s.ima('#zapis:not([hidden]) .chasove button', 30)); await pauza(1); snimka('1-bg');
   proveri('започва на български', (await s.js('document.documentElement.lang')) === 'bg');
-  proveri('телефонът има своя бисквитка', await s.telefon()); proveri('Chrome не работи', !pid('com.android.chrome')); proveri('екранът е на приложението', otpred() === ID, otpred());
+  proveri('телефонът има своя бисквитка', await s.telefon()); proveri('работи при изключен Chrome', !pid('com.android.chrome') && adb('shell', 'pm', 'list', 'packages', '-d').includes('com.android.chrome')); proveri('екранът е на приложението', otpred() === ID, otpred());
   await s.klik('[data-ezik]'); proveri('сменя на английски', await chakay(() => s.js("document.documentElement.lang === 'en' && Boolean(document.querySelector('.chasove button'))"))); await pauza(1); snimka('2-en');
 
   await s.js("(() => { const f = document.querySelector('#zapis').elements; f.ime.value = 'John Smith'; f.imeyl.value = 'john@example.com'; f.telefon.value = '+49 151 23456789'; f.saglasen.checked = true; document.querySelector('.chasove button').click(); document.querySelector('#zapazi').click(); })()");
@@ -61,6 +63,7 @@ async function sPrimerniDanni() {
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); proveri('бутонът „назад“ връща предишния екран', await chakay(() => s.js("location.pathname === '/rezervatsiya/'")));
   adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'eu.buladmin.booking://vhod?kod=izmislen'); await pauza(3);
   proveri('чужд код за вход не прави нищо', (await s.js('location.pathname')) === '/rezervatsiya/');
+  adb('shell', 'pm', 'enable', 'com.android.chrome'); await pauza(2);
   await s.js("location.href = 'https://id.buladmin.eu/api/oauth/google/nachalo'"); await pauza(5);
   proveri('входът с Google отваря браузъра на телефона', otpred() && otpred() !== ID, otpred()); snimka('6-vhod');
   adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'eu.buladmin.booking://vhod?kod=izmislen');
@@ -85,7 +88,6 @@ async function sIstinskiya() {
 }
 
 fs.mkdirSync('snimki', { recursive: true });
-opitay(() => adb('shell', 'am', 'force-stop', 'com.android.chrome'));
 const sayt = spawn('npx', ['cf', 'dev'], { detached: true, stdio: ['ignore', fs.openSync('snimki/sayt.log', 'w'), 'inherit'] });
 try {
   if (!(await chakay(async () => (await fetch(TUK)).ok, 60))) throw new Error('Сайтът с примерни данни не тръгна.');
