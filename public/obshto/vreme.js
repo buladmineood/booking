@@ -1,6 +1,5 @@
 // Дати и часове на екрана, в зоната на човека или в българско време.
-import { EN } from './ezik.js';
-const EZIK = EN ? 'en-GB' : 'bg-BG';
+const EZIK = 'bg-BG';
 export const BG = 'Europe/Sofia';
 export const MOYATA = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || BG; } catch { return BG; } })();
 export const data = (ms, zona = BG) => new Intl.DateTimeFormat('en-CA', { timeZone: zona, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
