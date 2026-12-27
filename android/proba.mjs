@@ -15,29 +15,33 @@ const chakay = async (f, s = 20) => { for (const kray = Date.now() + s * 1000; ;
 const razkodiray = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 function vazli() {
   const x = opitay(() => adb('exec-out', 'uiautomator', 'dump', '/dev/tty'));
-  return [...x.matchAll(/<node ([^>]*)>/g)].map(([, s]) => { const at = (k) => razkodiray(new RegExp(`(?:^| )${k}="([^"]*)"`).exec(s)?.[1] ?? ''), b = at('bounds').match(/\d+/g)?.map(Number) ?? [0, 0, 0, 0]; return { t: at('text'), d: at('content-desc'), k: at('class'), id: at('resource-id'), p: at('package'), vkl: at('enabled') === 'true', b, x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }; }).filter((v) => v.b[3] > v.b[1]);
+  return [...x.matchAll(/<node ([^>]*)>/g)].map(([, s]) => { const at = (k) => razkodiray(new RegExp(`(?:^| )${k}="([^"]*)"`).exec(s)?.[1] ?? ''), b = at('bounds').match(/\d+/g)?.map(Number) ?? [0, 0, 0, 0]; return { t: at('text'), d: at('content-desc'), k: at('class'), id: at('resource-id'), p: at('package'), n: at('clickable') === 'true', b, x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 }; }).filter((v) => v.b[3] > v.b[1]);
 }
 const sreshta = (v, koe) => (koe instanceof RegExp ? koe.test(v.t) || koe.test(v.d) || koe.test(v.id) : v.t === koe || v.d === koe);
 const vizhda = (koe, s = 20) => chakay(() => vazli().find((v) => sreshta(v, koe)), s);
 const plaz = (ot, kam) => adb('shell', 'input', 'swipe', '540', String(ot), '540', String(kam), '350');
 const nagore = async () => { for (let i = 0; i < 7; i++) plaz(700, 2000); await pauza(0.5); };
-/** Търси надолу по екрана. */
-async function nameri(koe, otgore = true) {
-  if (await vizhda(koe, 1.5)) { const v = await vizhda(koe, 1); if (v && v.y < 2050) return v; }
+/** Търси надолу по екрана. С buton=true пропуска заглавия и етикети със същия текст: иска нещо, което се натиска. */
+async function nameri(koe, otgore = true, buton = false) {
+  const tuk = () => { const e = vazli(); return e.find((v) => sreshta(v, koe) && v.y < 2050 && v.y > 260 && (!buton || e.some((n) => n.n && n.b[0] <= v.b[0] && n.b[1] <= v.b[1] && n.b[2] >= v.b[2] && n.b[3] >= v.b[3]))); };
+  const v = await chakay(tuk, 2); if (v) return v;
   if (otgore) await nagore();
-  for (let i = 0; i < 16; i++) { const v = vazli().find((y) => sreshta(y, koe) && y.y < 2050 && y.y > 260); if (v) return v; plaz(1700, 900); await pauza(0.6); }
+  for (let i = 0; i < 16; i++) { const x = tuk(); if (x) return x; plaz(1700, 900); await pauza(0.6); }
   return null;
 }
+/** Прибира клавиатурата, иначе тя закрива долната половина. */
+const bezKlaviatura = async () => { if (/mInputShown=true/.test(opitay(() => adb('shell', 'dumpsys', 'input_method')))) { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await pauza(0.7); } };
 const dokosni = (v) => adb('shell', 'input', 'tap', String(v.x), String(v.y));
-async function natisni(koe, otgore = true) { const v = await nameri(koe, otgore); if (!v) { console.log('   няма за натискане:', String(koe)); return false; } dokosni(v); await pauza(0.8); return true; }
+async function natisni(koe, otgore = true) { const v = await nameri(koe, otgore, true); if (!v) { console.log('   няма за натискане:', String(koe)); return false; } dokosni(v); await pauza(0.8); return true; }
 async function pishi(etiket, tekst) {
   const e = await nameri(etiket); if (!e) { console.log('   няма поле:', etiket); return false; }
-  let v = vazli().find((x) => x.k.endsWith('EditText') && x.b[1] >= e.b[1]); if (!v || v.y > 2050) { plaz(1500, 1000); await pauza(0.6); const n = vazli().find((x) => sreshta(x, etiket)); v = vazli().find((x) => x.k.endsWith('EditText') && x.b[1] >= n.b[1]); }
-  dokosni(v); await pauza(0.4); adb('shell', 'input', 'text', `'${tekst.replaceAll(' ', '%s')}'`); await pauza(0.3); return true;
+  const pole = () => { const x = vazli(), l = x.find((y) => sreshta(y, etiket)); return l && x.find((y) => y.k.endsWith('EditText') && y.b[1] >= l.b[1] && y.y < 2050); };
+  let v = pole(); if (!v) { plaz(1500, 1000); await pauza(0.6); v = pole(); } if (!v) { console.log('   няма поле под:', etiket); return false; }
+  dokosni(v); await pauza(0.6); adb('shell', 'input', 'text', `'${tekst.replaceAll(' ', '%s')}'`); await pauza(0.4); await bezKlaviatura(); return true;
 }
 const razdel = async (ime) => { const v = await chakay(() => vazli().filter((x) => x.t.startsWith(ime) && x.y > 2050).at(-1)); if (v) { dokosni(v); await pauza(1); } return Boolean(v); };
 /** Кирилица по целия екран: при английски остават само данните. */
-async function kirilitsa(pozvoleno = /^$/) { const r = new Set(); await nagore(); for (let i = 0, predi = ''; i < 9; i++) { const v = vazli().filter((x) => x.p === APP), s = v.map((x) => x.t).join('|'); for (const x of v) for (const t of [x.t, x.d]) if (/[а-я]/i.test(t) && !pozvoleno.test(t)) r.add(t); if (s === predi) break; predi = s; plaz(1800, 700); await pauza(0.6); } await nagore(); return [...r]; }
+async function kirilitsa(pozvoleno = /^$/) { const r = new Set(); await nagore(); for (let i = 0, predi = ''; i < 9; i++) { const v = vazli().filter((x) => x.p === APP), s = v.map((x) => x.t).join('|'); for (const x of v) for (const t of [x.t, x.d]) if (/[а-я]/i.test(t) && t !== 'БулАдмин Booking' && !pozvoleno.test(t)) r.add(t); if (s === predi) break; predi = s; plaz(1800, 700); await pauza(0.6); } await nagore(); return [...r]; }
 const pid = (p) => opitay(() => adb('shell', 'pidof', p)).trim();
 const otpred = () => opitay(() => adb('shell', 'dumpsys', 'activity', 'activities')).match(/topResumedActivity=.*? ([\w.]+)\//)?.[1] ?? '';
 const pusni = () => adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', `${APP}/.GlavnaActivity`);
@@ -88,7 +92,7 @@ async function sPrimerniDanni() {
   await razdel('Profile'); await natisni('Sign in'); await pishi('Email', 'maria@firma.example.com'); await pishi('Password', 'greshna-parola'); await natisni('Sign in', false);
   const zle = await vizhda(/password is wrong/); proveri('грешната парола се отказва', zle); snimka('vhod-en');
   adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END'); const pole = vazli().filter((v) => v.k.endsWith('EditText')).at(-1); dokosni(pole); adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END'); for (let i = 0; i < 15; i++) adb('shell', 'input', 'keyevent', 'KEYCODE_DEL');
-  adb('shell', 'input', 'text', PAROLA); await natisni('Sign in', false);
+  adb('shell', 'input', 'text', PAROLA); await pauza(0.4); await bezKlaviatura(); await natisni('Sign in', false);
   proveri('екипът влиза с парола и му се иска код', await vizhda('Sign-in code', 30)); await natisni('Send code');
   const kod = await chakay(() => /Код за вход: (\d{6})/.exec(dnevnik('booking'))?.[1]); await pishi('Code from the email', kod ?? '000000'); await natisni('Sign in', false);
   proveri('отваря се календарът на екипа', await vizhda('Working hours', 1) || await vizhda('Previous week')); await pauza(1); snimka('ekip-kalendar-en');

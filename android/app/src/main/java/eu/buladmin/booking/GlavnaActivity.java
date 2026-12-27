@@ -56,7 +56,8 @@ public class GlavnaActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) ram.setOnApplyWindowInsetsListener((v, i) -> {
             Insets x = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             v.setPadding(x.left, x.top, x.right, x.bottom);
-            menyu.setVisibility(i.isVisible(WindowInsets.Type.ime()) || razdeli.isEmpty() ? View.GONE : View.VISIBLE);
+            boolean klaviatura = i.isVisible(WindowInsets.Type.ime());
+            v.post(() -> menyu.setVisibility(klaviatura || razdeli.isEmpty() ? View.GONE : View.VISIBLE));
             return WindowInsets.CONSUMED;
         });
         ram.addView(gore(), new LinearLayout.LayoutParams(Gradivo.CYAL, g.dp(60)));
