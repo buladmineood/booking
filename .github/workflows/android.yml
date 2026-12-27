@@ -2,7 +2,7 @@
 name: Android
 on:
   push: { branches: [main], paths: ['android/**', '.github/workflows/android.yml'] }
-  workflow_dispatch: { inputs: { proba: { description: 'Пусни публикувания APK в емулатор', type: boolean, default: false } } }
+  workflow_dispatch: { inputs: { proba: { description: 'Пробвай подписания APK в емулатор', type: boolean, default: false } } }
 permissions: { contents: read }
 jobs:
   stroezh:
@@ -21,7 +21,6 @@ jobs:
     timeout-minutes: 25
     steps:
       - run: git clone --depth 1 https://github.com/${{ github.repository }}.git .
-      - run: curl -fsSo buladmin-booking.apk https://booking.buladmin.eu/prilozhenie/buladmin-booking.apk
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 35, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: node android/proba.mjs }
