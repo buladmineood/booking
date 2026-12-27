@@ -82,7 +82,7 @@ async function edna(id, saobshtenie) {
   const aktivna = ['chaka', 'potvardena'].includes(r.sastoyanie), pochnala = r.nachalo <= Date.now(), cifri = r.telefon.replace('+', '');
   otvori(r.ime, h`<p class="saobshtenie" role="status">${saobshtenie}</p>
     <dl class="fakti pod"><dt>Резервация</dt><dd>${r.vidIme}<span class="s">№ ${r.nomer}, ${r.minuti} минути <span class="znak ${r.sastoyanie}">${SASTOYANIYA[r.sastoyanie]}</span></span></dd>
-      <dt>Кога</dt><dd>${koga(r.nachalo)} ч.${r.zona !== 'Europe/Sofia' && h`<span class="s">При клиента: ${koga(r.nachalo, r.zona)} ч. (${r.zona})</span>`}</dd>
+      ${r.ezik === 'en' && h`<dt>Език</dt><dd>Английски</dd>`}<dt>Кога</dt><dd>${koga(r.nachalo)} ч.${r.zona !== 'Europe/Sofia' && h`<span class="s">При клиента: ${koga(r.nachalo, r.zona)} ч. (${r.zona})</span>`}</dd>
       <dt>Как</dt><dd>${r.nachinIme}<span class="s">${r.kadeIme}${r.vrazka && h`<br><a href="${r.vrazka}" target="_blank" rel="noreferrer">${r.vrazka}</a>`}</span></dd>
       ${r.telefon && h`<dt>Телефон</dt><dd><a href="tel:${r.telefon}">${r.telefon}</a>${r.nachin === 'whatsapp' && h`<span class="s"><a href="https://wa.me/${cifri}" target="_blank" rel="noreferrer">Отворете в WhatsApp</a></span>`}${r.nachin === 'viber' && h`<span class="s"><a href="viber://chat?number=%2B${cifri}">Отворете във Viber</a></span>`}</dd>`}
       ${r.imeyl && h`<dt>Имейл</dt><dd><a href="mailto:${r.imeyl}">${r.imeyl}</a>${r.chakaPismo && h`<span class="s">Има писмо, което още не е тръгнало.</span>`}</dd>`}
@@ -142,11 +142,12 @@ function iztriy(v) {
   forma($('#f-iztriy'), async () => { await op('iztriyvid', { id: v.id }); prozorets.close(); await vidove(`„${v.ime}“ е изтрит.`); });
 }
 function vid(n, v) {
-  const x = v ?? { ime: '', opisanie: '', tsena: '', usloviya: '', minuti: 30, pauza: 0, stapka: 30, predizvestie: 4, napred: 60, otkazDo: 4, nachini: ['telefon', 'whatsapp', 'meet'], potvarzhdenie: 0, aktiven: 1, grafik: null };
+  const x = v ?? { ime: '', opisanie: '', tsena: '', usloviya: '', imeEn: '', opisanieEn: '', tsenaEn: '', usloviyaEn: '', minuti: 30, pauza: 0, stapka: 30, predizvestie: 4, napred: 60, otkazDo: 4, nachini: ['telefon', 'whatsapp', 'meet'], potvarzhdenie: 0, aktiven: 1, grafik: null };
   const chislo = (ime, etiket, min, max, pod) => h`<label>${etiket}<input type="number" name="${ime}" value="${x[ime]}" min="${min}" max="${max}" required>${pod && h`<small>${pod}</small>`}</label>`;
   otvori(v ? 'Промяна на вид' : 'Нов вид резервация', h`<form id="f-vid"><label>Име<input name="ime" value="${x.ime}" maxlength="80" required></label>
     <label>Описание<textarea name="opisanie" maxlength="500">${x.opisanie}</textarea></label><label>Цена<input name="tsena" value="${x.tsena}" maxlength="60"><small>Показва се като текст, например „Безплатно“ или „50 €“. Плащане онлайн няма.</small></label>
     <label>Условия<textarea name="usloviya" maxlength="3000">${x.usloviya}</textarea><small>Клиентът ги потвърждава, преди да запази час, и ги получава в писмото.</small></label>
+    <details><summary>На английски</summary><p class="s">За клиентите, които изберат английски. Празно поле се показва на български.</p><div class="kolona pod"><label>Име<input name="imeEn" value="${x.imeEn}" maxlength="80" lang="en"></label><label>Описание<textarea name="opisanieEn" maxlength="500" lang="en">${x.opisanieEn}</textarea></label><label>Цена<input name="tsenaEn" value="${x.tsenaEn}" maxlength="60" lang="en"></label><label>Условия<textarea name="usloviyaEn" maxlength="3000" lang="en">${x.usloviyaEn}</textarea></label></div></details>
     <fieldset><legend>Начини за разговор</legend><div class="otmetki">${Object.entries(n.vsichkiNachini).map(([k, y]) => h`<label class="otmetka"><input type="checkbox" name="nachini" value="${k}" ${x.nachini.includes(k) ? 'checked' : ''}>${y.ime}</label>`)}</div><p class="s">Предлагат се само тези, които са включени и в „Настройки“ за държавата на клиента.</p></fieldset>
     <div class="tri">${chislo('minuti', 'Времетраене, минути', 5, 480)}${chislo('pauza', 'Пауза след срещата, минути', 0, 240)}${chislo('stapka', 'Начални часове през, минути', 5, 480)}</div>
     <div class="tri">${chislo('predizvestie', 'Най-малко предварително, часа', 0, 720)}${chislo('napred', 'Най-много напред, дни', 1, 365)}${chislo('otkazDo', 'Промяна и отказ до, часа по-рано', 0, 720)}</div>

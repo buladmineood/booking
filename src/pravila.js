@@ -16,12 +16,15 @@ export const NACHALNI = {
 export const PARVI_VID = {
   ime: 'Безплатна консултация', opisanie: 'Разказвате ни случая си, а ние ви казваме какво се изисква и как може да помогнем.', tsena: 'Безплатно',
   usloviya: 'Консултацията е до 30 минути. Подгответе документите, които имате по случая.\nАко не можете в уречения час, преместете го или го откажете от връзката в писмото.',
+  imeEn: 'Free consultation', opisanieEn: 'You tell us about your case and we tell you what is required and how we can help.', tsenaEn: 'Free',
+  usloviyaEn: 'The consultation takes up to 30 minutes. Please have the documents for your case at hand.\nIf you cannot make it, move or cancel your appointment from the link in the email.',
   minuti: 30, pauza: 0, stapka: 30, predizvestie: 4, napred: 60, otkazDo: 4, nachini: Object.keys(NACHINI), potvarzhdenie: 0, aktiven: 1, grafik: null,
 };
 /** Вид резервация от формата: { vid } или { greshka }. */
 export function chistVid(t) {
   const v = {
     ime: red(t.ime, 80), opisanie: tekst(t.opisanie, 500), tsena: red(t.tsena, 60), usloviya: tekst(t.usloviya, 3000),
+    imeEn: red(t.imeEn, 80), opisanieEn: tekst(t.opisanieEn, 500), tsenaEn: red(t.tsenaEn, 60), usloviyaEn: tekst(t.usloviyaEn, 3000), // празното се показва на български
     minuti: cyalo(t.minuti, 5, 480), pauza: cyalo(t.pauza, 0, 240), stapka: cyalo(t.stapka, 5, 480), predizvestie: cyalo(t.predizvestie, 0, 720), napred: cyalo(t.napred, 1, 365), otkazDo: cyalo(t.otkazDo, 0, 720),
     nachini: nachinite(t.nachini), potvarzhdenie: t.potvarzhdenie ? 1 : 0, aktiven: t.aktiven ? 1 : 0, grafik: t.grafik ? chistGrafik(t.grafik) : null,
   };
