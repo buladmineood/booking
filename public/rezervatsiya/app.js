@@ -1,7 +1,7 @@
 // Една резервация: подробности, преместване и отказ. Ключът е след # и не стига до дневници.
 import { cheti, forma, prati } from '../obshto/api.js';
 import { $, h } from '../obshto/html.js';
-import { izvestiya } from '../obshto/izvestiya.js';
+import { APP, izvestiya } from '../obshto/izvestiya.js';
 import { gore } from '../obshto/gore.js';
 import { kalendar } from '../obshto/kalendar.js';
 import { BG, drug, koga } from '../obshto/vreme.js';
@@ -51,6 +51,7 @@ function otkazhi() {
   forma($('form', kade), async (d) => { r = await prati('moya/otkazhi', { klyuch, prichina: d.get('prichina') }); pokazhi('Отказахме часа. Изпратихме ви писмо.'); });
 }
 async function fayl() {
+  if (APP) { location.href = `prilozhenie://kalendar?${new URLSearchParams({ ot: r.nachalo, do: r.kray, ime: `БУЛАДМИН: ${r.vidIme}`, kade: r.vrazka, opisanie: `${r.nachinIme}. ${location.href}` }).toString().replace(/\+/g, '%20')}`; return; }
   try {
     const { ics } = await prati('moya/kalendar', { klyuch }), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));

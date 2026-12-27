@@ -2,6 +2,7 @@
 import { cheti, prati } from './obshto/api.js';
 import { $, h } from './obshto/html.js';
 import { gore } from './obshto/gore.js';
+import { EN } from './obshto/ezik.js';
 import { kalendar } from './obshto/kalendar.js';
 import { BG, MOYATA, chas, drug, koga } from './obshto/vreme.js';
 
@@ -55,7 +56,7 @@ f.addEventListener('submit', async (e) => {
   const b = $('#zapazi');
   b.disabled = true;
   try {
-    const { klyuch } = await prati('rezerviray', { ...Object.fromEntries(POLETA.map((k) => [k, st(k)])), zona: st('kade') === 'chuzhbina' ? st('zona') : BG, vid: Number(st('vid')), nachalo, saglasen: f.elements.saglasen.checked });
+    const { klyuch } = await prati('rezerviray', { ...Object.fromEntries(POLETA.map((k) => [k, st(k)])), zona: st('kade') === 'chuzhbina' ? st('zona') : BG, vid: Number(st('vid')), nachalo, ezik: EN ? 'en' : 'bg', saglasen: f.elements.saglasen.checked });
     location.assign(`/rezervatsiya/?nova#${klyuch}`);
   } catch (g) {
     greshka(g.message, g.pole);

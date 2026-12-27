@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">БулАдмин Booking</string>
-    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://booking.buladmin.eu\"}},{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://id.buladmin.eu\"}}]</string>
-    <string-array name="oshte_saytove" translatable="false"><item>https://id.buladmin.eu</item></string-array>
+    <!-- Преди да се отвори сайтът, езикът още не е известен, затова тук са и двата. -->
+    <string name="bez_vrazka" translatable="false">Няма връзка с интернет\nNo internet connection</string>
+    <string name="pak" translatable="false">Опитайте пак / Try again</string>
+    <string name="kanal" translatable="false">Часове / Appointments</string>
+    <string name="nyama_prilozhenie" translatable="false">Няма приложение, което да го отвори / No app can open this</string>
+    <string name="izvestiya_spreni" translatable="false">Разрешете известията от настройките на телефона / Allow notifications in your phone settings</string>
     <color name="navy">#10294C</color>
     <color name="fon">#FBFAF7</color>
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/navy</item>
+        <item name="android:colorPrimary">@color/navy</item>
+        <item name="android:colorAccent">@color/navy</item>
+        <item name="android:statusBarColor">@color/navy</item>
+        <item name="android:navigationBarColor">@color/navy</item>
+    </style>
 </resources>

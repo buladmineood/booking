@@ -12,13 +12,14 @@ function sgani(red) {
   return [...r, sega].join('\r\n');
 }
 export function ics(r, { nachin, adres }) {
+  const en = r.ezik === 'en', ime = (en && r.vidImeEn) || r.vidIme;
   const otkazana = r.sastoyanie === 'otkazana';
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BULADMIN//booking//BG', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     `UID:${r.id}@booking.buladmin.eu`, `SEQUENCE:${r.versiya}`, `DTSTAMP:${vreme(r.promenena)}`, `DTSTART:${vreme(r.nachalo)}`, `DTEND:${vreme(r.kray)}`,
-    `SUMMARY:${tekst(`БУЛАДМИН: ${r.vidIme}`)}`, `DESCRIPTION:${tekst(`${nachin.ime}. ${r.vrazka ? `Връзка: ${r.vrazka}` : nachin.kak}\nПромяна или отказ: ${adres}`)}`,
+    `SUMMARY:${tekst(`${en ? 'BULADMIN' : 'БУЛАДМИН'}: ${ime}`)}`, `DESCRIPTION:${tekst(en ? `${nachin.imeEn}. ${r.vrazka ? `Link: ${r.vrazka}` : nachin.kakEn}\nChange or cancel: ${adres}` : `${nachin.ime}. ${r.vrazka ? `Връзка: ${r.vrazka}` : nachin.kak}\nПромяна или отказ: ${adres}`)}`,
     ...(r.vrazka ? [`LOCATION:${tekst(r.vrazka)}`] : []), `STATUS:${otkazana ? 'CANCELLED' : 'CONFIRMED'}`,
-    ...(otkazana ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', `DESCRIPTION:${tekst(r.vidIme)}`, 'END:VALARM']),
+    ...(otkazana ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', `DESCRIPTION:${tekst(ime)}`, 'END:VALARM']),
     'END:VEVENT', 'END:VCALENDAR', '',
   ].map(sgani).join('\r\n');
 }
