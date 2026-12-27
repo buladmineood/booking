@@ -15,7 +15,7 @@ const natisni = async (koe) => { const m = await chakay(() => new RegExp(`<node[
 const pid = (p) => opitay(() => adb('shell', 'pidof', p)).trim().split(' ')[0];
 const otpred = () => opitay(() => adb('shell', 'dumpsys', 'activity', 'activities')).match(/topResumedActivity=.*? ([\w.]+)\//)?.[1] ?? '';
 const pusni = () => adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', `${ID}/.GlavnaActivity`);
-const dnevnik = () => console.log(opitay(() => adb('logcat', '-d', '-v', 'brief')).split('\n').filter((x) => /AndroidRuntime|booking|chromium|cr_/.test(x)).slice(-60).join('\n'));
+const dnevnik = () => console.log(opitay(() => adb('logcat', '-d', '-v', 'brief')).split('\n').filter((x) => /AndroidRuntime|W.booking|chromium.*(ERROR|CONSOLE)/.test(x)).slice(-60).join('\n'));
 
 /** Командва екрана на приложението. WebView го позволява само в емулатор и при разработка. */
 async function stranitsa() {
@@ -39,7 +39,7 @@ async function sPrimerniDanni() {
   proveri('Chrome не работи', !pid('com.android.chrome')); proveri('екранът е на приложението', otpred() === ID, otpred());
   await s.klik('[data-ezik]'); proveri('сменя на английски', await chakay(() => s.js("document.documentElement.lang === 'en' && Boolean(document.querySelector('.chasove button'))"))); await pauza(1); snimka('2-en');
 
-  await s.js("(() => { const f = document.querySelector('#zapis').elements; f.ime.value = 'John Smith'; f.imeyl.value = 'john@example.com'; f.telefon.value = '0888123456'; f.saglasen.checked = true; document.querySelector('.chasove button').click(); document.querySelector('#zapazi').click(); })()");
+  await s.js("(() => { const f = document.querySelector('#zapis').elements; f.ime.value = 'John Smith'; f.imeyl.value = 'john@example.com'; f.telefon.value = '+49 151 23456789'; f.saglasen.checked = true; document.querySelector('.chasove button').click(); document.querySelector('#zapazi').click(); })()");
   proveri('записва час', await s.ima('#premesti', 20)); const adres = await s.js('location.href'); console.log('  ', adres.replace(/#.*/, '#…'));
   proveri('показва известията', await s.ima('#telefon button')); await s.klik('#telefon button');
   proveri('телефонът пита за разрешение', await natisni('permission_allow_button')); await pauza(1); snimka('3-rezervatsiya');
