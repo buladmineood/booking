@@ -18,7 +18,7 @@ await pauza(6); snimka('1-start');
 adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
 let str; for (let i = 0; i < 20 && !str; i++) { try { str = (await (await fetch('http://127.0.0.1:9222/json')).json()).find((x) => x.type === 'page' && x.url.startsWith('https://booking.buladmin.eu')); } catch { /* Chrome още тръгва */ } if (!str) await pauza(3); }
 snimka('2-zareden');
-if (!str) throw new Error('Сайтът не се отвори.');
+if (!str) { console.log(adb('logcat', '-d', '-v', 'brief').split('\n').filter((x) => /AndroidRuntime|TWA|TrustedWeb|LauncherActivity|buladmin|cr_/.test(x)).slice(-120).join('\n')); throw new Error('Сайтът не се отвори.'); }
 const ws = new WebSocket(str.webSocketDebuggerUrl); await new Promise((r, n) => { ws.onopen = r; ws.onerror = n; });
 let n = 0; const chakat = new Map(); ws.onmessage = ({ data }) => { const x = JSON.parse(data); chakat.get(x.id)?.(x); };
 const js = async (expression) => { const id = ++n; const x = await new Promise((r) => { chakat.set(id, r); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true, userGesture: true } })); }); if (x.result?.exceptionDetails) throw new Error(x.result.exceptionDetails.exception?.description ?? 'грешка в страницата'); return x.result.result.value; };
