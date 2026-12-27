@@ -15,7 +15,7 @@ const natisni = async (koe) => { const m = await chakay(() => new RegExp(`<node[
 const pid = (p) => opitay(() => adb('shell', 'pidof', p)).trim().split(' ')[0];
 const otpred = () => opitay(() => adb('shell', 'dumpsys', 'activity', 'activities')).match(/topResumedActivity=.*? ([\w.]+)\//)?.[1] ?? '';
 const pusni = () => adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', `${ID}/.GlavnaActivity`);
-const dnevnik = () => console.log(opitay(() => adb('logcat', '-d', '-v', 'brief')).split('\n').filter((x) => /AndroidRuntime|booking|chromium|cr_/.test(x)).slice(-60).join('\n'));
+const dnevnik = () => console.log(opitay(() => adb('logcat', '-d', '-v', 'brief')).split('\n').filter((x) => /AndroidRuntime|W.booking|chromium.*(ERROR|CONSOLE)/.test(x)).slice(-60).join('\n'));
 
 /** Командва екрана на приложението. WebView го позволява само в емулатор и при разработка. */
 async function stranitsa() {
@@ -24,22 +24,25 @@ async function stranitsa() {
   const s = await chakay(async () => (await (await fetch('http://127.0.0.1:9222/json')).json()).find((x) => x.type === 'page'), 30);
   if (!s) { dnevnik(); throw new Error('Екранът на приложението не се отвори.'); }
   const ws = new WebSocket(s.webSocketDebuggerUrl); await new Promise((r, n) => { ws.onopen = r; ws.onerror = n; });
-  let n = 0; const chakat = new Map(); ws.onmessage = ({ data }) => { const x = JSON.parse(data); chakat.get(x.id)?.(x); };
-  const js = (expression) => Promise.race([new Promise((r) => { const id = ++n; chakat.set(id, r); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true, userGesture: true } })); }), pauza(10).then(() => { throw new Error('няма отговор от страницата'); })])
+  let n = 0; const komanda = (method, params) => new Promise((r) => { const id = ++n; chakat.set(id, r); ws.send(JSON.stringify({ id, method, params })); }), chakat = new Map(); ws.onmessage = ({ data }) => { const x = JSON.parse(data); chakat.get(x.id)?.(x); };
+  const js = (expression) => Promise.race([komanda('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), pauza(10).then(() => { throw new Error('няма отговор от страницата'); })])
     .then((x) => { if (x.result?.exceptionDetails) throw new Error(x.result.exceptionDetails.exception?.description ?? 'грешка в страницата'); return x.result?.result?.value; });
-  return { js, ima: (s, sek) => chakay(() => js(`Boolean(document.querySelector(${JSON.stringify(s)}))`), sek), klik: (s) => js(`document.querySelector(${JSON.stringify(s)}).click()`), kray: () => ws.close() };
+  const telefon = async () => (await komanda('Network.getCookies', {})).result?.cookies.some((c) => c.name === '__Host-booking_telefon' && c.httpOnly && c.secure && /^[0-9a-f]{64}$/.test(c.value));
+  return { js, telefon, ima: (s, sek) => chakay(() => js(`Boolean(document.querySelector(${JSON.stringify(s)}))`), sek), klik: (s) => js(`document.querySelector(${JSON.stringify(s)}).click()`), kray: () => ws.close() };
 }
 
 async function sPrimerniDanni() {
+  // Chrome е изключен до входа с Google: всичко преди него трябва да работи без него.
+  adb('shell', 'pm', 'disable-user', '--user', '0', 'com.android.chrome');
   adb('reverse', 'tcp:8791', 'tcp:8791');
   adb('install', 'android/app/build/outputs/apk/debug/app-debug.apk');
   pusni(); let s = await stranitsa();
   proveri('формата за записване се вижда', await s.ima('#zapis:not([hidden]) .chasove button', 30)); await pauza(1); snimka('1-bg');
   proveri('започва на български', (await s.js('document.documentElement.lang')) === 'bg');
-  proveri('Chrome не работи', !pid('com.android.chrome')); proveri('екранът е на приложението', otpred() === ID, otpred());
+  proveri('телефонът има своя бисквитка', await s.telefon()); proveri('работи при изключен Chrome', !pid('com.android.chrome') && adb('shell', 'pm', 'list', 'packages', '-d').includes('com.android.chrome')); proveri('екранът е на приложението', otpred() === ID, otpred());
   await s.klik('[data-ezik]'); proveri('сменя на английски', await chakay(() => s.js("document.documentElement.lang === 'en' && Boolean(document.querySelector('.chasove button'))"))); await pauza(1); snimka('2-en');
 
-  await s.js("(() => { const f = document.querySelector('#zapis').elements; f.ime.value = 'John Smith'; f.imeyl.value = 'john@example.com'; f.telefon.value = '0888123456'; f.saglasen.checked = true; document.querySelector('.chasove button').click(); document.querySelector('#zapazi').click(); })()");
+  await s.js("(() => { const f = document.querySelector('#zapis').elements; f.ime.value = 'John Smith'; f.imeyl.value = 'john@example.com'; f.telefon.value = '+49 151 23456789'; f.saglasen.checked = true; document.querySelector('.chasove button').click(); document.querySelector('#zapazi').click(); })()");
   proveri('записва час', await s.ima('#premesti', 20)); const adres = await s.js('location.href'); console.log('  ', adres.replace(/#.*/, '#…'));
   proveri('показва известията', await s.ima('#telefon button')); await s.klik('#telefon button');
   proveri('телефонът пита за разрешение', await natisni('permission_allow_button')); await pauza(1); snimka('3-rezervatsiya');
@@ -55,17 +58,19 @@ async function sPrimerniDanni() {
   adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await pauza(2); snimka('4-izvestie');
   proveri('натискането му отваря резервацията', (await natisni('Your appointment was cancelled')) && (await chakay(() => s.js(`location.pathname === '/rezervatsiya/' && document.querySelector('h1').textContent.includes('cancelled')`)))); await pauza(1); snimka('5-otvoreno');
 
+  adb('shell', 'cmd', 'statusbar', 'collapse');
   await s.js("location.href = '/moite/'"); await chakay(() => s.js("location.pathname === '/moite/'")); await pauza(1);
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); proveri('бутонът „назад“ връща предишния екран', await chakay(() => s.js("location.pathname === '/rezervatsiya/'")));
   adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'eu.buladmin.booking://vhod?kod=izmislen'); await pauza(3);
   proveri('чужд код за вход не прави нищо', (await s.js('location.pathname')) === '/rezervatsiya/');
+  adb('shell', 'pm', 'enable', 'com.android.chrome'); await pauza(2);
   await s.js("location.href = 'https://id.buladmin.eu/api/oauth/google/nachalo'"); await pauza(5);
   proveri('входът с Google отваря браузъра на телефона', otpred() && otpred() !== ID, otpred()); snimka('6-vhod');
   adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'eu.buladmin.booking://vhod?kod=izmislen');
   proveri('връщането от браузъра стига до сървъра', await chakay(() => s.js("location.search.includes('greshka=vhod') || document.body.innerText.includes('sign')")), await s.js('location.href')); proveri('приложението пак е отпред', otpred() === ID, otpred());
 
-  adb('reverse', '--remove-all'); await s.js("location.href = '/moite/?x'"); proveri('без връзка показва своя екран', await chakay(() => /No internet connection/.test(ekran()))); snimka('7-bez-vrazka');
-  adb('reverse', 'tcp:8791', 'tcp:8791'); await natisni('Try again'); proveri('„Опитайте пак“ зарежда страницата', await chakay(() => s.js("location.pathname === '/moite/' && !document.querySelector('main').hidden")));
+  s.kray(); adb('shell', 'am', 'force-stop', ID); adb('reverse', '--remove-all'); pusni(); proveri('без връзка показва своя екран', await chakay(() => /No (internet )?connection|Няма връзка/.test(ekran()))); snimka('7-bez-vrazka');
+  adb('reverse', 'tcp:8791', 'tcp:8791'); proveri('има бутон за нов опит', await natisni('(?:Try again|Опитайте пак)')); s = await stranitsa(); proveri('„Опитайте пак“ зарежда страницата', await s.ima('#zapis:not([hidden]) .chasove button')); proveri('английският е запомнен', (await s.js('document.documentElement.lang')) === 'en');
   s.kray(); adb('uninstall', ID);
 }
 
@@ -76,13 +81,13 @@ async function sIstinskiya() {
   proveri('подписаната версия е новата', versiya() === fs.readFileSync('android/app/build.gradle', 'utf8').match(/versionName = '(.+?)'/)[1]);
   pusni(); const s = await stranitsa();
   proveri('подписаното приложение отваря истинския сайт', (await s.ima('#zapis:not([hidden]) .chasove button', 30)) && (await s.js('location.origin')) === 'https://booking.buladmin.eu'); await pauza(1); snimka('8-istinski');
+  proveri('сървърът ще познава телефона', await s.telefon());
   proveri('връзките от писмата са потвърдени', await chakay(() => /booking\.buladmin\.eu: verified/.test(adb('shell', 'pm', 'get-app-links', ID)), 40));
   adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-c', 'android.intent.category.BROWSABLE', '-d', "'https://booking.buladmin.eu/rezervatsiya/#proba'");
   proveri('връзка от писмо се отваря в приложението', await chakay(() => s.js("location.pathname === '/rezervatsiya/'")) && otpred() === ID, otpred()); s.kray();
 }
 
 fs.mkdirSync('snimki', { recursive: true });
-opitay(() => adb('shell', 'am', 'force-stop', 'com.android.chrome'));
 const sayt = spawn('npx', ['cf', 'dev'], { detached: true, stdio: ['ignore', fs.openSync('snimki/sayt.log', 'w'), 'inherit'] });
 try {
   if (!(await chakay(async () => (await fetch(TUK)).ok, 60))) throw new Error('Сайтът с примерни данни не тръгна.');

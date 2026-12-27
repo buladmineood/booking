@@ -60,7 +60,8 @@ public class GlavnaActivity extends Activity {
         n.setAllowFileAccess(false);
         n.setAllowContentAccess(false);
         n.setUserAgentString(n.getUserAgentString() + Sayt.UA);
-        CookieManager.getInstance().setCookie(Sayt.ADRES, Sayt.biskvitka(this) + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000");
+        // Бисквитка с Secure се приема само за https, а при проба адресът е http://localhost.
+        CookieManager.getInstance().setCookie(Sayt.ADRES.replace("http://", "https://"), Sayt.biskvitka(this) + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000");
         ekran.setWebChromeClient(new WebChromeClient());
         ekran.setWebViewClient(new Klient());
         if (zapazeno == null || ekran.restoreState(zapazeno) == null) otvori(getIntent());

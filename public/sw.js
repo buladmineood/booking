@@ -1,5 +1,5 @@
 // Работи и при затворен сайт: показва известията и страница, когато няма интернет. Резервации тук не се пазят.
-const PAMET = 'bez-vrazka-1', STRANITSA = '/bez-vrazka.html';
+const PAMET = 'bez-vrazka-2', STRANITSA = '/bez-vrazka.html';
 self.addEventListener('install', (e) => e.waitUntil(caches.open(PAMET).then((p) => p.addAll([STRANITSA, '/brand/colors.css', '/obshto/booking.css', '/brand/buladmin-horizontal-cyrillic-reversed.svg'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== PAMET).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
