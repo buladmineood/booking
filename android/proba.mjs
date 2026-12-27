@@ -29,8 +29,13 @@ await pauza(2); snimka('3-forma');
 const ekran = adb('exec-out', 'uiautomator', 'dump', '/dev/tty');
 proveri('без адресна лента', !/url_bar|custom_tabs_handle|close_button/.test(ekran));
 const klyuch = await izvestiya.novKlyuch();
-const abonament = await Promise.race([js(`(async () => { const p = await Notification.requestPermission(); if (p !== 'granted') return p; const r = await navigator.serviceWorker.ready; return JSON.parse(JSON.stringify(await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: '${klyuch.yaven}' }))); })()`), pauza(45).then(() => 'няма отговор')]);
-proveri('телефонът се абонира за известия', Boolean(abonament?.endpoint)); if (!abonament?.endpoint) console.log(abonament);
+const dneva = () => console.log(adb('logcat', '-d', '-v', 'brief').split('\n').filter((x) => /buladmin|TWA|TrustedWeb|Notif.*(chrome|Permission)|GCM|FCM|FirebaseInst|InstanceID|IIDRpc|cr_/i.test(x)).slice(-60).join('\n'));
+const stapka = (ime, kod, s = 40) => Promise.race([js(kod), pauza(s).then(() => 'няма отговор')]).catch((e) => e.message).then((x) => { console.log('  ', ime, typeof x === 'string' ? x : JSON.stringify(x)?.slice(0, 120)); return x; });
+await stapka('разрешение преди', 'Notification.permission');
+const pozvoleno = stapka('искане на разрешение', 'Notification.requestPermission()'); await pauza(4); snimka('3-razreshenie'); await pozvoleno;
+await stapka('service worker', "navigator.serviceWorker.ready.then((r) => r.active.state)");
+let abonament; for (let i = 0; i < 3 && !abonament?.endpoint; i++) abonament = await stapka('абониране', `(async () => { const r = await navigator.serviceWorker.ready; return JSON.parse(JSON.stringify(await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: '${klyuch.yaven}' }))); })()`);
+proveri('телефонът се абонира за известия', Boolean(abonament?.endpoint)); if (!abonament?.endpoint) dneva();
 if (abonament?.endpoint) {
   const chist = izvestiya.chistAbonament(abonament); proveri('сървърът приема абонамента', Boolean(chist));
   proveri('Google приема известието', await izvestiya.prati(klyuch, 'booking@buladmin.eu', chist, { zaglavie: 'Проба на известие', tekst: 'Понеделник, 10:00 ч.', adres: '/moite/', etiket: 'proba' }));
